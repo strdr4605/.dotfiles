@@ -4,15 +4,21 @@
 Teams has no API to select a background. We overwrite the selected upload:
 the file name stays the same, the content changes.
 
+On Friday we work from home: the image is a living room. The window shows the
+weather, the sill shows the season, and the TV shows a random frame from TV.
+
 Usage:
   teams-bg            draw the image, keep a copy in ARCHIVE, write it over the Teams upload
   teams-bg out.png    draw the image to out.png only (preview)
 """
+import base64
 import datetime
 import glob
 import json
+import mimetypes
 import os
 import random
+import re
 import string
 import subprocess
 import sys
@@ -26,6 +32,7 @@ CITY = os.environ.get("TEAMS_BG_CITY", "Chișinău")
 UPLOADS = os.environ.get("TEAMS_BG_UPLOADS", os.path.expanduser(
     "~/Library/Containers/com.microsoft.teams2/Data/Library/Application Support/Microsoft/MSTeams/Backgrounds/Uploads"))
 ARCHIVE = os.path.expanduser("~/Pictures/teams-bg-archive")
+TV = os.environ.get("TEAMS_BG_TV", os.path.expanduser("~/Pictures/teams-bg-tv"))  # put meme frames from old TV shows here
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 
@@ -62,7 +69,15 @@ def install(png, target):
 
 
 def render(out):
-    page = string.Template(PAGE).substitute({k: escape(v) for k, v in notes(datetime.date.today()).items()})
+    today = datetime.date.today()
+    values = notes(today)
+    page = PAGE
+
+    if today.weekday() == 4:
+        page = HOME
+        values |= home(today, values["weather"])
+
+    page = string.Template(page).substitute({k: escape(v) for k, v in values.items()})
 
     with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as f:
         f.write(page)
@@ -100,6 +115,53 @@ def notes(today):
         "holiday": textwrap.shorten(holiday, 70, placeholder="…"),
         "surprises": " ".join(surprises),
     }
+
+
+def home(today, weather):
+    rnd = random.Random(today.toordinal())
+    season = ("winter", "spring", "summer", "autumn")[today.month % 12 // 3]
+    temp = temperature(weather)
+
+    return {
+        "season": season,
+        "sky": sky(weather),
+        "sill": SILL[season],
+        "month": MONTHS[today.month - 1],
+        "wd": WEEKDAYS[today.weekday()],
+        "day": str(today.day),
+        "year": str(today.year),
+        "mercury": "0" if temp is None else f"{max(0, min(100, (temp + 30) / 70 * 100)):.1f}",  # scale is -30..+40 °C
+        "tv": tv_frame(rnd),
+        "surprises": " ".join(name for name in ("box", "cat") if random.random() < 0.2),
+    }
+
+
+def sky(weather):
+    temp = temperature(weather)
+    if temp is not None and temp >= 28:
+        return "sun hot"
+
+    words = weather.lower()
+    for cls, keys in (("snow", ("snow", "sleet", "blizzard", "ice")), ("rain", ("rain", "drizzle", "shower", "thunder")),
+                      ("fog", ("fog", "mist", "haze")), ("sun cloud", ("partly",)), ("sun", ("sun", "clear"))):
+        if any(k in words for k in keys):
+            return cls
+    return "cloud"
+
+
+def temperature(weather):
+    temp = re.search(r"([+-]?\d+)°", weather)
+    return int(temp[1]) if temp else None
+
+
+def tv_frame(rnd):
+    frames = sorted(f for f in glob.glob(os.path.join(TV, "*")) if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".gif")))
+    if not frames:
+        return ""  # the TV shows the test card
+
+    path = rnd.choice(frames)
+    with open(path, "rb") as f:
+        return f"data:{mimetypes.guess_type(path)[0]};base64,{base64.b64encode(f.read()).decode()}"
 
 
 def fetch(url):
@@ -206,6 +268,161 @@ body.blood .blood, body.web .web { display: block; }
     board.style.fontSize = px + "px";
   }
 </script>
+"""
+
+# Moldovan in Cyrillic script, as on calendars from the Moldavian SSR.
+MONTHS = ["Януарие", "Фебруарие", "Мартие", "Априлие", "Май", "Юние", "Юлие", "Аугуст", "Септембрие", "Октомбрие", "Ноембрие", "Дечембрие"]
+WEEKDAYS = ["Луни", "Марць", "Миеркурь", "Жой", "Винерь", "Сымбэтэ", "Думиникэ"]
+
+SILL = {
+    "winter": "🎄 ☕ 🍊",
+    "spring": "🌱 🌷 🌱",
+    "summer": "🍉 🌻 🍒",
+    "autumn": "🎃 🫙 🍇",
+}
+
+HOME = """<!doctype html><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; }
+body { width: 1920px; height: 1080px; overflow: hidden; position: relative; font-family: "Helvetica Neue", Helvetica, sans-serif;
+  background: repeating-linear-gradient(90deg, rgba(120,80,40,.06) 0 40px, transparent 40px 80px), linear-gradient(#e8d9b5, #d9c79c); }
+.layer { position: absolute; inset: 0; }
+.layer > *, .window > *, .tv > *, .screen > *, .testcard > b, .antenna > i, .thermo > *, .scale > b, .calendar > *, .pad > * { position: absolute; }
+.baseboard { top: 900px; left: 0; right: 0; height: 20px; background: #5c3d22; }
+.floor { top: 920px; left: 0; right: 0; bottom: 0;
+  background: repeating-linear-gradient(90deg, rgba(0,0,0,.14) 0 2px, transparent 2px 160px),
+              repeating-linear-gradient(0deg, rgba(0,0,0,.08) 0 2px, transparent 2px 40px), linear-gradient(#9a6a3e, #7d5330); }
+
+.window { left: 100px; top: 130px; width: 460px; height: 560px; border: 18px solid #f3f1ea; box-shadow: 3px 6px 12px rgba(0,0,0,.3); overflow: hidden; }
+.window .sky { inset: 0; background: linear-gradient(#9eb0c0, #d3dbe2); }
+.window .block { bottom: 0; background: repeating-linear-gradient(0deg, #b9b3a8 0 18px, transparent 18px 40px),
+                                         repeating-linear-gradient(90deg, #b9b3a8 0 16px, #4b5560 16px 36px); }
+.window .b1 { left: 20px; width: 250px; height: 330px; }
+.window .b2 { left: 300px; width: 200px; height: 220px; opacity: .7; }
+.window .ground { left: 0; right: 0; bottom: 0; height: 80px; background: #6d7a5a; }
+.window .fx { inset: 0; }
+.window .frame-v { left: 50%; top: 0; bottom: 0; width: 14px; margin-left: -7px; background: #f3f1ea; }
+.window .frame-h { left: 0; right: 0; top: 34%; height: 14px; background: #f3f1ea; }
+.curtain { top: 110px; width: 110px; height: 620px; border-radius: 0 0 40px 40px;
+  background: repeating-linear-gradient(90deg, #8b2c2c 0 14px, #a8403a 14px 30px); box-shadow: 2px 4px 8px rgba(0,0,0,.3); }
+.rod { left: 40px; top: 100px; width: 580px; height: 12px; border-radius: 6px; background: #8c6a3a; }
+.sill { left: 80px; top: 688px; width: 500px; height: 24px; background: #f3f1ea; box-shadow: 0 4px 6px rgba(0,0,0,.25); }
+.decor { left: 120px; top: 606px; width: 420px; font-size: 64px; text-align: center; word-spacing: 30px; }
+.radiator { left: 150px; top: 740px; width: 360px; height: 130px; border-radius: 8px;
+  background: repeating-linear-gradient(90deg, #ece9e0 0 22px, #c9c5b9 22px 26px); }
+
+.sun .sky { background: linear-gradient(#5aa7e8, #cfe7fa); }
+.sun .sky::after { content: ""; position: absolute; right: 40px; top: 30px; width: 120px; height: 120px; border-radius: 50%; background: #ffe066; box-shadow: 0 0 70px 30px rgba(255,224,102,.75); }
+.cloud .sky { background: linear-gradient(#8e9aa6, #c3cad1); }
+.rain .sky { background: linear-gradient(#4f5a64, #7f8992); }
+.rain .fx { background: radial-gradient(rgba(255,255,255,.55) 3px, transparent 4px) 0 0 / 47px 61px,
+                        repeating-linear-gradient(100deg, transparent 0 18px, rgba(255,255,255,.5) 18px 21px); }
+.snow .sky { background: linear-gradient(#aab4bd, #e3e7ea); }
+.snow .ground { background: #f4f6f8; }
+.snow .fx { background: radial-gradient(#fff 5px, transparent 6px) 0 0 / 46px 46px, radial-gradient(#fff 4px, transparent 5px) 23px 23px / 46px 46px; }
+.window .g-cloud { font-size: 170px; line-height: 1; }
+.cloud .g-cloud, .rain .g-cloud, .snow .g-cloud { display: block; }
+.rain .g-cloud { filter: brightness(.55); }
+.snow .g-cloud { filter: brightness(.85); }
+
+/* Soviet thermometer: white strip on the wall above the TV, red alcohol column. */
+.thermo { left: 1716px; top: 20px; width: 84px; height: 360px; border-radius: 42px; background: #f7f6f0; box-shadow: 2px 3px 6px rgba(0,0,0,.35); }
+.thermo .scale { left: 0; right: 0; top: 34px; bottom: 82px;
+  background: linear-gradient(#222, #222) 30px 0 / 2px 100% no-repeat,
+              linear-gradient(#222 0 2px, transparent 2px) 12px 0 / 18px calc(100% / 7) repeat-y,
+              linear-gradient(#222 0 1px, transparent 1px) 20px 0 / 10px calc(100% / 35) repeat-y; }
+.thermo .scale b { left: 38px; transform: translateY(-50%); font: 700 19px/1 Helvetica, sans-serif; color: #111; }
+.thermo .tube { left: 22px; top: 22px; bottom: 58px; width: 8px; border-radius: 4px; background: #e2e6ea; box-shadow: inset 0 0 0 1px #9aa3ab; }
+.thermo .column { left: 24px; bottom: 58px; width: 4px; height: calc((360px - 34px - 82px) * $mercury / 100 + 24px); background: #d01818; }
+.thermo .bulb { left: 14px; bottom: 40px; width: 24px; height: 24px; border-radius: 50%; background: #d01818; }
+.thermo .unit { left: 46px; bottom: 30px; font: 700 20px Helvetica, sans-serif; color: #111; }
+
+/* Tear-off wall calendar. */
+.calendar { left: 1270px; top: 14px; width: 280px; height: 270px; border-radius: 6px; background: linear-gradient(#a3262a, #7d1a1d); box-shadow: 4px 8px 12px rgba(0,0,0,.35); }
+.calendar .year { left: 0; right: 0; top: 6px; text-align: center; color: #e8c66a; font: 700 30px/1.2 Georgia, serif; letter-spacing: 8px; }
+.calendar .pad { left: 22px; top: 50px; width: 236px; height: 206px; background: #fbf8ee; color: #151515; text-align: center; font-family: Georgia, serif;
+  box-shadow: 0 3px 0 #e7e0cc, 0 6px 0 #d8d0b8, 0 9px 4px rgba(0,0,0,.3); }
+.calendar .pad::before { content: ""; position: absolute; left: 0; right: 0; top: -7px; height: 7px; background: repeating-linear-gradient(90deg, #fbf8ee 0 7px, transparent 7px 11px); }
+.pad .month { left: 0; right: 0; top: 10px; font: 700 26px/1 Georgia, serif; letter-spacing: 3px; text-transform: uppercase; color: #b01e22; }
+.pad .day { left: 0; right: 0; top: 36px; font: 700 128px/1 Georgia, serif; }
+.pad .wd { left: 0; right: 0; bottom: 12px; font: 700 26px/1 Georgia, serif; letter-spacing: 3px; text-transform: uppercase; }
+.fog .fx { background: rgba(232,234,236,.78); }
+
+.gag { display: none; font-size: 80px; line-height: 1; }
+.rain .g-rain, .snow .g-snow, .sun .g-sun, .hot .g-hot, .winter .g-winter, .box .g-box, .cat .g-cat { display: block; }
+.g-sun.patch { left: 160px; top: 930px; width: 460px; height: 120px; background: rgba(255,236,170,.35); transform: skewX(-25deg); }
+
+.rug { left: 650px; top: 110px; width: 520px; height: 640px; border-radius: 6px; box-shadow: 4px 8px 14px rgba(0,0,0,.3), inset 0 0 0 18px #1f3d5a, inset 0 0 0 26px #e3b55c, inset 0 0 0 44px #8c1d1d, inset 0 0 0 50px #e3b55c;
+  background: radial-gradient(ellipse 150px 210px at 50% 50%, #e3b55c 0 30%, #1f3d5a 31% 55%, #e3b55c 56% 60%, transparent 61%),
+              repeating-linear-gradient(45deg, rgba(227,181,92,.4) 0 6px, transparent 6px 46px),
+              repeating-linear-gradient(-45deg, rgba(227,181,92,.4) 0 6px, transparent 6px 46px), #8c1d1d; }
+
+.cabinet { left: 1200px; top: 760px; width: 660px; height: 140px; border-radius: 4px; background: linear-gradient(#7b5232, #5f3d22); box-shadow: 4px 8px 12px rgba(0,0,0,.35); }
+.cabinet::after { content: ""; position: absolute; left: 20px; right: 20px; top: 24px; bottom: 20px; border: 3px solid rgba(0,0,0,.25); }
+.tv { left: 1250px; top: 410px; width: 560px; height: 350px; border-radius: 14px; background: linear-gradient(#7a4a26, #5e3519); box-shadow: 4px 8px 14px rgba(0,0,0,.4); }
+.tv .screen { left: 22px; top: 22px; width: 400px; height: 306px; border-radius: 34px / 26px; overflow: hidden; background: #111; border: 6px solid #2a2a2a; }
+.tv .testcard { inset: 0; background: linear-gradient(90deg, #eee 0 12.5%, #e8e000 0 25%, #00d8e0 0 37.5%, #00c000 0 50%, #d000d0 0 62.5%, #d00000 0 75%, #0000d0 0 87.5%, #111 0); }
+.tv .testcard::before { content: ""; position: absolute; left: 50%; top: 50%; width: 200px; height: 200px; margin: -100px; border-radius: 50%; border: 5px solid #fff; }
+.tv .testcard b { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 6px 12px; background: #000; color: #fff; font: 700 26px Helvetica, sans-serif; letter-spacing: 2px; }
+.tv img { left: 0; top: 0; width: 100%; height: calc(100% - 34px); object-fit: contain; background: #000; filter: saturate(.7) contrast(1.1); }
+.tv img[src=""] { display: none; }
+.tv .scan { inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 4px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55)); }
+.tv .ticker { left: 0; right: 0; bottom: 0; height: 34px; padding: 0 14px; background: rgba(10,20,110,.85); color: #fff; font: 600 18px/34px Helvetica, sans-serif; white-space: nowrap; overflow: hidden; }
+.tv .knob { left: 462px; width: 56px; height: 56px; border-radius: 50%; background: repeating-conic-gradient(#333 0 10deg, #1d1d1d 10deg 20deg); box-shadow: 0 0 0 5px #c9b48a; }
+.tv .speaker { left: 450px; top: 200px; width: 80px; height: 120px; background: repeating-linear-gradient(0deg, #3a2412 0 4px, #6b4425 4px 9px); }
+.napkin { left: 1300px; top: 398px; width: 460px; height: 30px;
+  background: radial-gradient(circle at 50% 0, #fffdf6 9px, transparent 10px) 0 12px / 20px 20px repeat-x, linear-gradient(#fffdf6, #fffdf6) 0 0 / 100% 14px no-repeat; }
+.antenna { left: 1560px; top: 300px; width: 40px; height: 100px; }
+.antenna::before, .antenna::after { content: ""; position: absolute; left: 18px; bottom: 6px; width: 4px; height: 110px; background: #333; transform-origin: bottom; transform: rotate(-28deg); }
+.antenna::after { transform: rotate(28deg); }
+.antenna i { left: 6px; bottom: 0; width: 28px; height: 14px; border-radius: 14px 14px 0 0; background: #222; }
+.matryoshka { left: 1320px; top: 330px; font-size: 64px; }
+</style>
+<body class="$season $sky $surprises">
+
+<div class="layer"><div class="baseboard"></div><div class="floor"></div><div class="gag g-sun patch"></div></div>
+
+<div class="layer">
+  <div class="window">
+    <div class="sky"></div><div class="block b1"></div><div class="block b2"></div><div class="ground"></div>
+    <div class="gag g-cloud" style="left:-20px;top:-30px">☁️</div><div class="gag g-cloud" style="left:210px;top:40px">☁️</div>
+    <div class="gag g-snow" style="right:30px;bottom:62px;font-size:110px">⛄</div>
+    <div class="fx"></div><div class="frame-v"></div><div class="frame-h"></div>
+  </div>
+  <div class="rod"></div><div class="curtain" style="left:40px"></div><div class="curtain" style="left:510px"></div>
+  <div class="sill"></div><div class="decor">$sill</div>
+  <div class="radiator"></div>
+  <div class="gag g-winter" style="left:220px;top:722px;font-size:60px">🧦</div>
+  <div class="gag g-winter" style="left:380px;top:728px;font-size:60px;transform:rotate(12deg)">🧦</div>
+  <div class="gag g-rain" style="left:570px;top:820px">🪣</div>
+  <div class="gag g-rain" style="left:592px;top:760px;font-size:40px">💧</div>
+  <div class="gag g-sun" style="left:300px;top:940px;font-size:90px">🐈</div>
+  <div class="gag g-hot" style="left:600px;top:800px;font-size:100px">🪭</div>
+  <div class="gag g-box" style="left:10px;top:900px;font-size:110px">📦</div>
+</div>
+
+<div class="layer"><div class="rug"></div></div>
+
+<div class="layer">
+  <div class="cabinet"></div>
+  <div class="antenna"><i></i></div>
+  <div class="tv">
+    <div class="screen"><div class="testcard"><b>ПРОФИЛАКТИКА</b></div><img src="$tv"><div class="scan"></div><div class="ticker">$fact</div></div>
+    <div class="knob" style="top:40px"></div><div class="knob" style="top:120px"></div><div class="speaker"></div>
+  </div>
+  <div class="napkin"></div>
+  <div class="matryoshka">🪆</div>
+  <div class="gag g-cat" style="left:1625px;top:330px;font-size:70px">🐈‍⬛</div>
+  <div class="thermo">
+    <div class="tube"></div><div class="column"></div><div class="bulb"></div><div class="unit">°C</div>
+    <div class="scale"><b style="top:0">+40</b><b style="top:14.29%">+30</b><b style="top:28.57%">+20</b><b style="top:42.86%">+10</b>
+      <b style="top:57.14%">0</b><b style="top:71.43%">−10</b><b style="top:85.71%">−20</b><b style="top:100%">−30</b></div>
+  </div>
+</div>
+
+<div class="layer"><div class="calendar">
+  <div class="year">$year</div>
+  <div class="pad"><div class="month">$month</div><div class="day">$day</div><div class="wd">$wd</div></div>
+</div></div>
 """
 
 if __name__ == "__main__":
