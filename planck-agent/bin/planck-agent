@@ -144,7 +144,8 @@ send_text() {
 send_prompt() {
   local id=$1 text=$2
   if [ "$(backend)" = app ]; then
-    hc send --force "$id" "$text" >/dev/null
+    # No sender ID: hc send wraps the text in <hc from=...> when the launcher (Raycast) inherited one.
+    env -u HC_TERMINAL_ID hc send --force "$id" "$text" >/dev/null
   else
     herdr agent prompt "$id" "$text" >/dev/null
   fi
