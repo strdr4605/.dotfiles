@@ -24,3 +24,6 @@ claude/mods/*/tsconfig.json
 
 # ponytail plugin: per-project session logs and dashboard, may hold work prompts
 ponytail/band/
+
+# work: Slack webhook, Slack user IDs, work org names
+userscripts/
