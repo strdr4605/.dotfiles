@@ -32,7 +32,8 @@ $has_model || { echo 'Pass explicit --model; do not inherit global provider/mode
 check_hc_name() {
   [[ -n "${HC_TERMINAL_ID:-}" ]] || return 0
   local name
-  name="$(hc get "$HC_TERMINAL_ID" --json | jq -r '.name // ""')" || name=""
+  # Node parses the JSON: jq is not installed on every machine.
+  name="$(hc get "$HC_TERMINAL_ID" --json 2>/dev/null | "$NODE" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).name??"")}catch{}})')" || name=""
   if [[ ! "$name" =~ ^sc\.[a-z0-9][a-z0-9_.-]*$ ]]; then
     echo "hc terminal name '$name' does not start with 'sc.' (for example sc.builder-auth or sc.docs)." >&2
     echo "Example: hc run --bg --name sc.builder-auth /bin/bash $ROOT/launch.sh --provider <p> --model <m>" >&2
