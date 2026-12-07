@@ -6,7 +6,9 @@ Opt-in Pi worker launcher. No global settings, auto-loaded extensions, or hc def
 
 Verified 2026-12-07 on Node v26.13.1 and Pi 1.8.0 (`/opt/homebrew/bin/pi`): checks 1/1, review checks 9/9, smoke (1 cycle and 3 cycles with 1 summary failure), crash check — all PASS.
 
-`launch.sh` resolves `node` and `pi` from PATH. The check scripts read `poc/self-compact/pi-dist.mjs`. Override with `PI_NODE`, `PI_BIN`, or `PI_ROOT`.
+`launch.sh` picks the first Node 22+ on PATH (hc terminals do not load the shell setup, so the first `node` can be v16). The check scripts read `poc/self-compact/pi-dist.mjs`, which finds the newest pi in the Homebrew Cellar. Override with `PI_NODE`, `PI_BIN`, or `PI_ROOT`.
+
+In an hc terminal the terminal name must start with `sc.`, for example `sc.builder-auth`. Otherwise `launch.sh` exits 2. The tests clear `HC_TERMINAL_ID`.
 
 ## Scope and pin
 

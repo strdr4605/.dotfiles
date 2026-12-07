@@ -44,7 +44,7 @@ async function run(crash, session) {
   if (session) args.push('--session', session);
   const proc = spawn(PI_NODE, args, {
     cwd: dir,
-    env: { ...process.env, PI_CODING_AGENT_DIR: join(dir, 'agent'), PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', SC_FAKE_CYCLES: '1', SC_FAKE_BASE: '2000', SC_FAKE_STEP: '4000', SC_FAKE_WINDOW: '200000', SC_FAKE_NOTE: note, SC_FAKE_TRACE: join(dir, crash ? 'first-trace.jsonl' : 'restart-trace.jsonl') },
+    env: { ...process.env, HC_TERMINAL_ID: '', PI_CODING_AGENT_DIR: join(dir, 'agent'), PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', SC_FAKE_CYCLES: '1', SC_FAKE_BASE: '2000', SC_FAKE_STEP: '4000', SC_FAKE_WINDOW: '200000', SC_FAKE_NOTE: note, SC_FAKE_TRACE: join(dir, crash ? 'first-trace.jsonl' : 'restart-trace.jsonl') },
   });
   let output = '', stderr = '', buffer = '';
   const events = [];

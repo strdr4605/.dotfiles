@@ -16,7 +16,7 @@ writeFileSync(join(dir, '.pi/settings.json'), JSON.stringify({ compaction: { ena
 const note = 'GOAL: prove same-session continuation.\nCONSTRAINTS: offline; no live provider.\nVERIFIED PROGRESS: scripted shell tool returned filler successfully.\nBLOCKER: none.\nNEXT ACTION: write result.txt containing exactly done, then reply Task complete.';
 const proc = spawn('/bin/bash', [join(root, 'launch.sh'), '--mode', 'rpc', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-context-files', '-a', '-e', join(root, 'smoke-provider.ts'), '--model', 'fake/scripted', '--session-dir', join(dir, 'sessions'), '--compact-soft-at', '6k', '--compact-at', '10k', '--compact-buffer', '4k'], {
   cwd: dir,
-  env: { ...process.env, PI_CODING_AGENT_DIR: join(dir, 'agent'), PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', SC_FAKE_CYCLES: String(cycles), SC_FAKE_SUMMARY_FAIL: String(summaryFailures), SC_FAKE_BASE: '2000', SC_FAKE_STEP: '4000', SC_FAKE_WINDOW: '200000', SC_FAKE_NOTE: note, SC_FAKE_TRACE: join(dir, 'trace.jsonl') },
+  env: { ...process.env, HC_TERMINAL_ID: '', PI_CODING_AGENT_DIR: join(dir, 'agent'), PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', SC_FAKE_CYCLES: String(cycles), SC_FAKE_SUMMARY_FAIL: String(summaryFailures), SC_FAKE_BASE: '2000', SC_FAKE_STEP: '4000', SC_FAKE_WINDOW: '200000', SC_FAKE_NOTE: note, SC_FAKE_TRACE: join(dir, 'trace.jsonl') },
 });
 const events = [];
 let output = '', stderr = '', buffer = '';

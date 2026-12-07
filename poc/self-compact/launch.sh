@@ -1,10 +1,17 @@
 #!/bin/bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NODE="${PI_NODE:-$(command -v node)}"
+NODE="${PI_NODE:-}"
+node_ok() { [[ "$("$1" --version 2>/dev/null)" =~ ^v(2[2-9]|[3-9][0-9])\. ]]; }
+# hc terminals do not load the shell setup, so the first node on PATH can be an old one.
+if [[ -z "$NODE" ]]; then
+  for candidate in $(type -a -p node 2>/dev/null) /opt/homebrew/bin/node; do
+    node_ok "$candidate" && { NODE="$candidate"; break; }
+  done
+fi
+[[ -n "$NODE" ]] || { echo 'Requires Node 22 or newer; set PI_NODE' >&2; exit 1; }
 PI="${PI_BIN:-$(command -v pi)}"
 export PATH="$(dirname "$NODE"):$PATH"
-[[ "$($NODE --version)" =~ ^v(2[2-9]|[3-9][0-9])\. ]] || { echo 'Requires Node 22 or newer' >&2; exit 1; }
 [[ "$($PI --version)" == 1.8.0 ]] || { echo 'Requires Pi 1.8.0' >&2; exit 1; }
 has_model=false
 previous=''
@@ -20,4 +27,18 @@ for arg in "$@"; do
   previous="$arg"
 done
 $has_model || { echo 'Pass explicit --model; do not inherit global provider/model' >&2; exit 2; }
+
+# The "sc." prefix shows in hc ls that self-compaction is on for this agent.
+check_hc_name() {
+  [[ -n "${HC_TERMINAL_ID:-}" ]] || return 0
+  local name
+  name="$(hc get "$HC_TERMINAL_ID" --json | jq -r '.name // ""')" || name=""
+  if [[ ! "$name" =~ ^sc\.[a-z0-9][a-z0-9_.-]*$ ]]; then
+    echo "hc terminal name '$name' does not start with 'sc.' (for example sc.builder-auth or sc.docs)." >&2
+    echo "Example: hc run --bg --name sc.builder-auth /bin/bash $ROOT/launch.sh --provider <p> --model <m>" >&2
+    exit 2
+  fi
+}
+
+check_hc_name
 exec "$PI" -e "$ROOT/adapter.ts" --compact-soft-at 100k --compact-at 120k --compact-buffer 20k "$@"
