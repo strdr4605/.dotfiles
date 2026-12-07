@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ProgramStatusReporter } from '/Users/tudors/.nvm/versions/node/v22.23.4/lib/node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/program-status-reporter.js';
+import { join } from 'node:path';
+import { PI_DIST } from './pi-dist.mjs';
+
+const { ProgramStatusReporter } = await import(join(PI_DIST, 'modes/interactive/program-status-reporter.js'));
 
 test('actual smoke event replay exposes intermediate root done before handoff', () => {
   const events = readFileSync(new URL('./verification/2026-12-06T19-35-52.774Z/rpc.jsonl', import.meta.url), 'utf8').trim().split('\n').map(JSON.parse);

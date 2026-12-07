@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadExtensions } from '/Users/tudors/.nvm/versions/node/v22.23.4/lib/node_modules/@earendil-works/pi-coding-agent/dist/core/extensions/loader.js';
+import { PI_DIST } from './pi-dist.mjs';
+
+const { loadExtensions } = await import(join(PI_DIST, 'core/extensions/loader.js'));
 
 const root = dirname(fileURLToPath(import.meta.url));
 

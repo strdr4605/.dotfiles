@@ -2,6 +2,12 @@
 
 Opt-in Pi worker launcher. No global settings, auto-loaded extensions, or hc defaults change. No live builder or delegated agent was started. Tests use a local scripted provider, not MiniMax or a network API.
 
+## This machine
+
+Verified 2026-12-07 on Node v26.13.1 and Pi 1.8.0 (`/opt/homebrew/bin/pi`): checks 1/1, review checks 9/9, smoke (1 cycle and 3 cycles with 1 summary failure), crash check — all PASS.
+
+`launch.sh` resolves `node` and `pi` from PATH. The check scripts read `poc/self-compact/pi-dist.mjs`. Override with `PI_NODE`, `PI_BIN`, or `PI_ROOT`.
+
 ## Scope and pin
 
 Upstream: `disler/self-compact-pi-agent@576fe4abda021849f5cde5b6f5796467ffa4bcbd`. See `UPSTREAM.md`, `upstream.sha256`, and `upstream/LICENSE`.

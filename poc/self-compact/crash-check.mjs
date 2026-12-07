@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PI_DIST, PI_NODE } from './pi-dist.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const dir = join(root, 'verification', 'crash-' + new Date().toISOString().replaceAll(':', '-'));
@@ -36,12 +37,12 @@ function entries(path) {
 }
 
 async function run(crash, session) {
-  const cli = '/Users/tudors/.nvm/versions/node/v22.23.4/lib/node_modules/@earendil-works/pi-coding-agent/dist/cli.js';
+  const cli = join(PI_DIST, 'cli.js');
   const args = [cli, '--mode', 'rpc', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-context-files', '-a'];
   if (crash) args.push('-e', join(root, 'crash-hook.ts'));
   args.push('-e', join(root, 'adapter.ts'), '-e', join(root, 'smoke-provider.ts'), '--model', 'fake/scripted', '--session-dir', join(dir, 'sessions'), '--compact-soft-at', '6k', '--compact-at', '10k', '--compact-buffer', '4k');
   if (session) args.push('--session', session);
-  const proc = spawn('/Users/tudors/.nvm/versions/node/v22.23.4/bin/node', args, {
+  const proc = spawn(PI_NODE, args, {
     cwd: dir,
     env: { ...process.env, PI_CODING_AGENT_DIR: join(dir, 'agent'), PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', SC_FAKE_CYCLES: '1', SC_FAKE_BASE: '2000', SC_FAKE_STEP: '4000', SC_FAKE_WINDOW: '200000', SC_FAKE_NOTE: note, SC_FAKE_TRACE: join(dir, crash ? 'first-trace.jsonl' : 'restart-trace.jsonl') },
   });
