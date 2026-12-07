@@ -1,0 +1,25 @@
+{
+  "idleCompaction": false,
+  "precomputeCompactionEnabled": false,
+  "statusLine": {
+    "type": "command",
+    "command": "node \"$CLAUDE_SC_ROOT/statusline.mjs\""
+  },
+  "enabledPlugins": {
+    "caveman@caveman": false,
+    "compound-engineering@compound-engineering-plugin": false,
+    "figma@claude-plugins-official": false,
+    "mattpocock-skills@mattpocock": false,
+    "ponytail@ponytail": false,
+    "swift-lsp@claude-plugins-official": false,
+    "token-weather@inline": false
+  },
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_SC_ROOT/hook.mjs\"" }] }],
+    "PreCompact": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_SC_ROOT/hook.mjs\"" }] }],
+    "PostCompact": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_SC_ROOT/hook.mjs\"" }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_SC_ROOT/hook.mjs\"" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_SC_ROOT/hook.mjs\"" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node \"$CLAUDE_SC_ROOT/hook.mjs\"" }] }]
+  }
+}

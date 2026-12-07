@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Start one lean Claude Code worker with self-compaction, interactive, for hc.
+# In hc, the terminal name must start with "sc.", for example sc.builder-auth or sc.docs.
+#
+# Usage: claude-worker MODEL WINDOW BRIEF_FILE [TOOLS] [MCP_CONFIG] [-- CLAUDE_ARGS...]
+#   MODEL       model ID, for example claude-opus-5-5
+#   WINDOW      100k, 120k or 140k (auto-compact window; use 140k, see RESULTS.md)
+#   BRIEF_FILE  task brief, sent as the one initial user prompt
+#               ("-" = no prompt, an hc template sends the task)
+#   TOOLS       optional built-in tool list for --tools, must include Write
+#               ("" = Bash,Read,Write,Edit; "default" = the full Claude Code set)
+#   MCP_CONFIG  optional MCP config file, the only MCP servers of the worker ("" = none)
+#   CLAUDE_ARGS optional extra claude flags after "--", for example --permission-mode
+set -euo pipefail
+
+# Resolve the symlink in ~/.local/bin, so that ROOT is the folder of the hooks.
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+NAME_RULE='^sc\.[a-z0-9][a-z0-9_.-]*$'
+
+main() {
+  [[ $# -ge 3 ]] || usage
+  local model="$1" window="$2" brief="$3" tools="" mcp=""
+  shift 3
+
+  # Stop at the first "--". Then extra claude flags do not become TOOLS or MCP_CONFIG.
+  [[ $# -gt 0 && "$1" != -- ]] && { tools="$1"; shift; }
+  [[ $# -gt 0 && "$1" != -- ]] && { mcp="$1"; shift; }
+  [[ "${1:-}" == -- ]] && shift
+  tools="${tools:-Bash,Read,Write,Edit}"
+
+  check_hc_name
+  set_thresholds "$window"
+  check_inputs "$brief" "$tools" "$mcp"
+
+  local claude settings
+  claude="$(claude_bin)"
+  settings="$(write_settings)"
+
+  # These variables override --autocompact. The POC uses only the flag.
+  unset CLAUDE_CODE_AUTO_COMPACT_WINDOW CLAUDE_AUTOCOMPACT_PCT_OVERRIDE
+
+  local args=(
+    --model "$model"
+    --autocompact "$window"
+    --settings "$settings"
+    --strict-mcp-config
+    --no-chrome
+    --append-system-prompt "$(<"$ROOT/CHECKPOINT-INSTRUCTIONS.md")"
+  )
+  [[ -n "$mcp" ]] && args+=(--mcp-config "$mcp")
+  args+=(--tools "$tools")
+
+  if [[ "$brief" == - ]]; then
+    exec "$claude" "${args[@]}" ${1+"$@"}
+  fi
+  exec "$claude" "${args[@]}" ${1+"$@"} -- "$(<"$brief")"
+}
+
+# The "sc." prefix shows in hc ls that self-compaction is on for this agent.
+check_hc_name() {
+  [[ -n "${HC_TERMINAL_ID:-}" ]] || return 0
+
+  local name
+  name="$(hc get "$HC_TERMINAL_ID" --json | jq -r '.name // ""')" || name=""
+  if [[ ! "$name" =~ $NAME_RULE ]]; then
+    echo "hc terminal name '$name' does not start with 'sc.' (for example sc.builder-auth or sc.docs)." >&2
+    echo "Example: hc run --bg --name sc.builder-auth builder \"<task>\"" >&2
+    exit 2
+  fi
+}
+
+usage() {
+  sed -n '2,13s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
+  exit 2
+}
+
+# The warning and the gate follow the window (RESULTS.md).
+# Native compaction starts about 33k below the window (measured: 66k-71k for 100k, 108.7k-110.8k for 140k).
+# The gate is 5k below that start. The 120k values are calculated, not measured. Pilot window: 140k.
+set_thresholds() {
+  case "$1" in
+    100k) CLAUDE_SC_WARN=55000 CLAUDE_SC_GATE=62000 CLAUDE_SC_AUTO=100000 ;;
+    120k) CLAUDE_SC_WARN=75000 CLAUDE_SC_GATE=82000 CLAUDE_SC_AUTO=120000 ;;
+    140k) CLAUDE_SC_WARN=95000 CLAUDE_SC_GATE=102000 CLAUDE_SC_AUTO=140000 ;;
+    *) echo "WINDOW must be 100k, 120k or 140k, not '$1'" >&2; exit 2 ;;
+  esac
+
+  export CLAUDE_SC_ROOT="$ROOT" CLAUDE_SC_WARN CLAUDE_SC_GATE CLAUDE_SC_AUTO
+  export CLAUDE_SC_DIR="${CLAUDE_SC_DIR:-$HOME/.local/state/claude-sc-poc}"
+  mkdir -p -m 700 "$CLAUDE_SC_DIR"
+}
+
+check_inputs() {
+  local brief="$1" tools="$2" mcp="$3"
+
+  [[ "$brief" == - || -s "$brief" ]] || { echo "Brief file is missing or empty: $brief" >&2; exit 2; }
+  [[ -z "$mcp" || -r "$mcp" ]] || { echo "MCP config is not readable: $mcp" >&2; exit 2; }
+
+  # The worker writes its checkpoint with Write. A tool list must keep it.
+  if [[ "$tools" != default && ",${tools// /}," != *,Write,* ]]; then
+    echo "TOOLS must include Write (checkpoint writer): $tools" >&2
+    exit 2
+  fi
+}
+
+# Use an explicit executable path, not a shell alias or function.
+claude_bin() {
+  local bin="${CLAUDE_BIN:-$(command -v claude || true)}"
+  [[ -x "$bin" ]] || { echo "claude not found; set CLAUDE_BIN" >&2; exit 2; }
+  echo "$bin"
+}
+
+# Copy settings.json and turn off every plugin that the user settings
+# or CLAUDE_CODE_PLUGIN_DIRS turn on. The tracked file cannot list
+# private plugins, because the repository is public.
+write_settings() {
+  local out="$CLAUDE_SC_DIR/settings.json" tmp
+  tmp="$(mktemp "$CLAUDE_SC_DIR/settings.XXXXXX")"
+
+  jq --argjson off "$(plugins_off)" '.enabledPlugins += $off' "$ROOT/settings.json" >"$tmp"
+  mv "$tmp" "$out"
+  echo "$out"
+}
+
+plugins_off() {
+  local user="$HOME/.claude/settings.json" dirs dir
+
+  dirs="${CLAUDE_CODE_PLUGIN_DIRS:-}:$(jq -r '.env.CLAUDE_CODE_PLUGIN_DIRS // empty' "$user" 2>/dev/null || true)"
+  {
+    jq -r '.enabledPlugins // {} | keys[]' "$user" 2>/dev/null || true
+
+    IFS=: read -ra list <<<"$dirs"
+    for dir in ${list[@]+"${list[@]}"}; do
+      dir="${dir/#\~/$HOME}"
+      if [[ -f "$dir/.claude-plugin/plugin.json" ]]; then
+        jq -r '.name + "@inline"' "$dir/.claude-plugin/plugin.json"
+      fi
+    done
+  } | jq -R . | jq -s 'map({(.): false}) | add // {}'
+}
+
+main "$@"
