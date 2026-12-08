@@ -29,7 +29,9 @@ herdr:  <session-id>  dir: <cwd, with ~ for $HOME>  # <what this agent did>
 
 # Self-compact workers
 
-For a long task, delegate to a lean Claude Code worker that compacts by itself. Use an hc template: `worker` (generic, the task says what to do), or a role shortcut `builder`, `verifier`, `reviewer` or `researcher`. These use Opus. Add `-fable` for Fable, for example `worker-fable`.
+For a long task, delegate to a lean Claude Code worker that compacts by itself. Use an hc template: `worker` (generic, the task says what to do), or a role shortcut `builder`, `verifier`, `reviewer` or `researcher`. These use Opus. Add `-fable` for Fable, for example `worker-fable`. Workers compact at about 107k-116k (window 140k).
+
+To coordinate many workers, start an orchestrator with `orch` or `orch-fable`, named `sc.orch-<goal>`. It keeps the MCP servers, plugins and skills, and compacts at about 167k (window 200k).
 
 ```sh
 hc run --bg --name sc.builder-auth builder "<task>. Report with hc send $HC_TERMINAL_ID when done or stuck."
@@ -37,5 +39,6 @@ hc run --bg --name sc.builder-auth builder "<task>. Report with hc send $HC_TERM
 
 - The name must start with `sc.`, for example `sc.builder-auth` or `sc.docs`. The `sc.` prefix shows in `hc ls` that self-compaction is on. `claude-worker` does not start with a different name.
 - The worker has no MCP servers and no plugins. Put the ticket and design facts that it needs in the task.
+- A worker sends its questions and requests for missing data or tools to its parent with `hc send`. Answer them: get the data with your own tools, or ask me.
 - Code and results: `poc/self-compact/claude/` on the `poc/self-compact` branch (workspace `~/.dotfiles-self-compact`).
-- In a folder that Claude Code does not trust yet, the trust dialog stops the first message. Read the screen with `hc read <t>`. Accept it with `hc keys <t> down enter`. Then send the template body and the task with `hc send`.
+- In a folder that Claude Code does not trust yet, the trust dialog stops the first message. Do not answer the dialog. Ask me to accept it. Then send the template body and the task with `hc send`.
