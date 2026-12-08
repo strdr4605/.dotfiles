@@ -37,6 +37,7 @@ To coordinate many workers, start an orchestrator with `orch` or `orch-fable`, n
 hc run --bg --name sc.builder-auth builder "<task>. Report with hc send $HC_TERMINAL_ID when done or stuck."
 ```
 
+- When I say "spawn sc.<template>" (for example `sc.orch-fable` or `sc.worker`), start that hc template with `hc run`, not a Claude subagent. Name the terminal `sc.<role>-<short goal>`, and put the goal and the facts that it needs in the task.
 - The name must start with `sc.`, for example `sc.builder-auth` or `sc.docs`. The `sc.` prefix shows in `hc ls` that self-compaction is on. `claude-worker` does not start with a different name.
 - The worker has no MCP servers and no plugins. Put the ticket and design facts that it needs in the task.
 - A worker sends its questions and requests for missing data or tools to its parent with `hc send`. Answer them: get the data with your own tools, or ask me.
