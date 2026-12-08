@@ -26,3 +26,16 @@ herdr:  <session-id>  dir: <cwd, with ~ for $HOME>  # <what this agent did>
 - When you edit the PR body for other reasons (for example a recap skill), keep this block.
 - If an ID is empty, write `main: unknown` (or `herdr: unknown`) and tell me. Do not guess an ID.
 - `pr-resume` parses this block. Keep the line format exact: one ID, `dir:`, one path without spaces.
+
+# Self-compact workers
+
+For a long task, delegate to a lean Claude Code worker that compacts by itself. Use an hc template: `worker` (generic, the task says what to do), or a role shortcut `builder`, `verifier`, `reviewer` or `researcher`. These use Opus. Add `-fable` for Fable, for example `worker-fable`.
+
+```sh
+hc run --bg --name sc.builder-auth builder "<task>. Report with hc send $HC_TERMINAL_ID when done or stuck."
+```
+
+- The name must start with `sc.`, for example `sc.builder-auth` or `sc.docs`. The `sc.` prefix shows in `hc ls` that self-compaction is on. `claude-worker` does not start with a different name.
+- The worker has no MCP servers and no plugins. Put the ticket and design facts that it needs in the task.
+- Code and results: `poc/self-compact/claude/` on the `poc/self-compact` branch (workspace `~/.dotfiles-self-compact`).
+- In a folder that Claude Code does not trust yet, the trust dialog stops the first message. Read the screen with `hc read <t>`. Accept it with `hc keys <t> down enter`. Then send the template body and the task with `hc send`.
