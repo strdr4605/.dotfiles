@@ -391,3 +391,23 @@ function assistant(tokens, text = 'ok') {
 function boundary() {
   return { type: 'system', subtype: 'compact_boundary', compactMetadata: { trigger: 'auto', preTokens: 100000 } };
 }
+
+test('Read-only hc commands do not count as a change, other hc forms do', () => {
+  const t = fixture();
+  const bash = () => t.run(toolEvent('PreToolUse', A, t, 'Bash', { command: 'npm test' }));
+  const decision = (out) => out.json?.hookSpecificOutput?.permissionDecision ?? 'allow';
+  const after = (command) => {
+    t.writeCheckpoint(A, checkpoint('x'));
+    t.setMtime(A, Date.now() - 1000);
+    t.run(toolEvent('PostToolUse', A, t, 'Bash', { command }));
+    return decision(bash());
+  };
+
+  t.transcript(A, [assistant(90000)]);
+  for (const command of ['hc ls', 'hc read t4q', 'hc get t4q --json', 'hc wait t4q', 'hc send t4q "use port 8002; see a|b > c"', "hc send t4q 'x && y'"]) {
+    assert.equal(after(command), 'allow', command);
+  }
+  for (const command of ['hc run --bg --name sc.x worker "t"', 'hc exec --on vm ls', 'hc ls; rm x', 'hc get t4q --json | jq .', 'hc send t4q "$(cat f)"', 'hc send t4q "`id`"', 'hc ls > out.txt', 'echo hc ls']) {
+    assert.equal(after(command), 'deny', command);
+  }
+});

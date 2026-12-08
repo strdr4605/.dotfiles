@@ -35,6 +35,26 @@ NEXT ACTION: <one exact unfinished operation>
 - Do not do the work in VERIFIED PROGRESS again.
 - Obey all CONSTRAINTS.
 
+## Questions and missing tools
+
+- If you have a question, or you need a tool, MCP data, a permission, a file, or a decision that you do not have, ask your parent. Do not guess, and do not work around a denied permission.
+- Get the parent address with `hc get "$HC_TERMINAL_ID" --json`, field `parent`. If you have no parent, ask the user in chat.
+- Send one message: `hc send <parent> "<your hc name> needs: <what>. Why: <reason>. Blocked step: <step>"`.
+- Write the request in BLOCKER. Write NEXT ACTION as: wait for the answer from <parent>, then <the blocked step>. Then stop your turn and wait. The answer comes as a new message.
+- While you wait, continue only with work of the task that does not depend on the answer.
+
+## Orchestrator
+
+If your task is to start and coordinate workers, VERIFIED PROGRESS is a worker list. Write one line for each worker:
+
+```text
+<hc name> <address> <template> | task: <short> | status: running, waiting for me, done, or failed | open question: <text or none> | answer sent: yes or no
+```
+
+- After each worker start, report, question, or answer, update the worker list.
+- Write the decisions of the user and the open questions to the user in VERIFIED PROGRESS.
+- After compaction, run `hc ls` first. It shows the real worker state. Do not start a worker that is in the list again. Answer each open question that has "answer sent: no".
+
 ## Completion
 
 When the full task is done and verified, write `CLAUDE_SC_POC_COMPLETE` in your final message. Do not write this marker at a different time.

@@ -18,7 +18,9 @@ const COMPACT_PAIR_MS = 10_000; // Live pairs came 70-100 ms apart. Compactions 
 
 // Keep it simple: each Bash command counts as a change, also a read-only command.
 // Then the gate can ask for a checkpoint that is not necessary, but it never misses a test run.
+// Exception: a single hc command that only reads or sends a message (an orchestrator polls often).
 const MUTATING_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash']);
+const HC_NO_CHANGE = /^\s*hc\s+(ls|read|get|wait|send)\b/;
 const CHECKPOINT_WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit']);
 
 const HANDLERS = {
@@ -106,7 +108,7 @@ function onPostCompact(input, s) {
 
 function onPostToolUse(input, s) {
   const isCheckpointWrite = s.isCheckpointWrite(input);
-  if (MUTATING_TOOLS.has(input.tool_name) && !isCheckpointWrite) {
+  if (MUTATING_TOOLS.has(input.tool_name) && !isCheckpointWrite && !isHcNoChange(input)) {
     s.state.lastMutateAt = Date.now();
     s.saveState();
   }
@@ -124,6 +126,14 @@ function onPostToolUse(input, s) {
     `Save a checkpoint now: write it to ${s.checkpointPath} with the Write tool. ` +
     `At ${GATE} tokens, all tools are blocked until the checkpoint is newer than the last file change or Bash command. A write to the checkpoint file is always allowed.`;
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: context } };
+}
+
+// shortcut: a pipe, a redirect or a second command counts as a change, also "hc get --json | jq"; parse the shell if orchestrators hit the gate often.
+function isHcNoChange(input) {
+  const command = input.tool_name === 'Bash' ? input.tool_input?.command ?? '' : '';
+  const unquoted = command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, '');
+  // Command substitution runs also inside double quotes, so check it on the full command.
+  return HC_NO_CHANGE.test(command) && !/[;&|<>\n]/.test(unquoted) && !/`|\$\(/.test(command);
 }
 
 function onPreToolUse(input, s) {
