@@ -6,7 +6,7 @@ Measured 2026-12-07 on the Mac (Claude Code 2.1.337, hc 0.1.23) and on a Linux V
 
 The hooks keep the task through repeated native compaction. 15 live workers on 2 machines did 2 to 4 compactions each, 35 compactions in total. Each worker continued without a user prompt, did not repeat a completed part, kept all constraints, and passed its check. Compaction starts about 33k below the window: 66k-71k for 100k, 107k-115k for 140k.
 
-Pilot window: **140k** (user decision), WARN 95k, GATE 102k. Compaction then starts near the 100k Token Weather smart zone, and a task needs fewer compactions. Known compromise: at compaction the context is 7k-15k above the smart zone.
+Current windows (user decision, 2026-12-08): workers **140k** (WARN 95k, GATE 102k), orchestrator **200k** (compaction at about 167k, WARN 155k, GATE 162k, see "Orchestrator"). Compaction then starts near the 100k Token Weather smart zone, and a task needs fewer compactions. Known compromise: at compaction the context is 7k-15k above the smart zone.
 
 ## Workload
 
@@ -55,7 +55,7 @@ A code review (level medium) found 7 issues. Fixed: the gate allows a Read of th
 
 ## Known limits and observations
 
-- Each new run folder shows the Claude Code trust dialog. hc reports the worker as `blocked`. `hc keys <t> down enter` accepts it. The first key send sometimes arrives before the dialog is ready.
+- Each new run folder shows the Claude Code trust dialog. hc reports the worker as `blocked`. The user must accept it. An agent must not answer it. A worker in a subfolder of a trusted folder shows no dialog.
 - `hc run` does not forward the caller's environment. To set `CLAUDE_SC_DIR`, put `env CLAUDE_SC_DIR=... launch.sh ...` in the hc command.
 - After a compaction, the next request is 16k-31k tokens: baseline 12.5k, plus the summary and the restored checkpoint, plus kept recent messages.
 - With 14k-token steps the usage jumps from about 58k to above the start. The gate cannot catch a step of that size. Only the warning and the worker's own checkpoints apply.
@@ -72,7 +72,7 @@ ln -sfn ~/.dotfiles-self-compact/poc/self-compact/claude/launch.sh ~/.local/bin/
 ln -sfn ~/.dotfiles-self-compact/herdr-core/templates ~/.config/herdr-core/templates
 ```
 
-Then `hc templates` shows the generic `worker` and the role shortcuts `builder`, `verifier`, `reviewer` and `researcher`, each also with `-fable`. Each template starts `claude-worker` with opus-5-5 (or fable-5-2 for `-fable`) and the 140k window. The hc terminal name must start with `sc.`, for example `sc.docs`. Otherwise `launch.sh` stops with exit 2.
+Then `hc templates` shows the generic `worker` and the role shortcuts `builder`, `verifier`, `reviewer` and `researcher`, each also with `-fable`. Each template starts `claude-worker` with opus-5-5 (or fable-5-2 for `-fable`) and the 140k window. The `orch` and `orch-fable` templates start an orchestrator (see "Orchestrator"). The hc terminal name must start with `sc.`, for example `sc.docs`. Otherwise `launch.sh` stops with exit 2.
 
 Template runs (140k, native mid-turn continuation after each compaction, 1 user text entry, 0 repeated part reads, marker):
 
@@ -83,3 +83,30 @@ Template runs (140k, native mid-turn continuation after each compaction, 1 user 
 | sc.builder-vm | builder | Linux VM | opus-5-5 | 14 x 34 KB | 108,941 / 107,047 | ALL 14 OK |
 
 Fable compacts in the same range as the other models (107k-116k). WARN 95k and GATE 102k are correct for Fable too. In each run the trust dialog stopped the template's first message. The template body and the task were sent again by hand. On the Linux VM the template started with no PATH change.
+
+## Orchestrator
+
+`CLAUDE_SC_FULL=1` keeps the user MCP servers, plugins, skills, Chrome and the full tool set. The checkpoint hooks, the window and the status line stay. The `orch` and `orch-fable` templates use it with a 200k window.
+
+Changes for the orchestrator:
+
+- `launch.sh` accepts any window `NNNk` (60k or more). GATE = window - 38k, WARN = GATE - 7k. This gives the measured values for 100k and 140k. Other windows are calculated.
+- A single `hc ls`, `hc read`, `hc get`, `hc wait` or `hc send` command is not a change for the gate. A pipe, a redirect, a second command or a command substitution makes it a change.
+- `CHECKPOINT-INSTRUCTIONS.md`: a worker sends each question or request for missing data, tools or permissions to its parent with `hc send`, writes it in BLOCKER, and waits. An orchestrator keeps a worker list in VERIFIED PROGRESS and runs `hc ls` first after compaction.
+
+Run orch1 (Mac, 2026-12-08). The orchestrator started 2 workers, then read 16 data parts itself to fill its context. Only the orchestrator had the release code that each worker needed for its last line.
+
+| Session | Template | Window | Parts | preTokens at compaction | Result |
+|---|---|---|---:|---|---|
+| sc.orch-test | orch-fable | 200k | 16 x 34 KB | 170,338 / 175,583 | ALL 16 OK, report to parent, marker |
+| sc.test-a | worker-fable | 133k | 10 x 34 KB + code | 104,210 | ALL 11 OK, marker |
+| sc.test-b | worker-fable | 133k | 6 x 34 KB + code | 100,624 | ALL 7 OK, marker |
+
+- sc.test-b asked for its code before part 1. The orchestrator answered after 12 s, between its own parts. A worker message arrives in the running turn of the orchestrator (`queued_command`).
+- sc.test-a asked 18 s after the first orchestrator compaction. The orchestrator sent the correct code after 9 s.
+- sc.test-b compacted after it got its code and wrote the correct code after compaction.
+- 0 repeated part reads, 0 duplicate result lines, 0 workers started twice, 1 user text entry per session.
+- The workers in this run used a 133k window (a tested option, compaction at 100.6k-104.2k). The templates keep 140k. 200k: compaction at 170k-176k, 3k-9k above the calculated 167k.
+- The worker `Stop` hook blocked once in sc.test-a when it stopped to wait for the answer after a compaction. The worker then checked the parent state, and the answer arrived. The block cost 1 extra turn.
+
+Not tested: an orchestrator that waits for a long time (idle compaction), a gate deny in the orchestrator, MCP data in an answer.
