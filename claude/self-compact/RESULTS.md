@@ -68,7 +68,7 @@ A code review (level medium) found 7 issues. Fixed: the gate allows a Read of th
 The POC is not on master. Make 2 symlinks to the `poc/self-compact` workspace:
 
 ```sh
-ln -sfn ~/.dotfiles-self-compact/poc/self-compact/claude/launch.sh ~/.local/bin/claude-worker
+ln -sfn ~/.dotfiles-self-compact/claude/self-compact/launch.sh ~/.local/bin/claude-worker
 ln -sfn ~/.dotfiles-self-compact/herdr-core/templates ~/.config/herdr-core/templates
 ```
 
