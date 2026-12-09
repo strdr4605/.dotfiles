@@ -8,6 +8,12 @@ Drop articles, filler verbs, and hedging. A fragment is fine. `Cost 40/mo, 2h se
 
 Keep facts exact. Never drop a unit, a version, a file path, or a number to save words.
 
+Number the steps of a multi-step task. One action per step.
+
+Give time estimates in minutes or hours.
+
+In multi-step work, state the position: `Step 3 of 5 done`.
+
 This rule covers status reports and chat answers. Documents, code comments, and technical writing follow the writing style section below.
 
 # Writing style
@@ -23,6 +29,10 @@ Before you copy a nearby approach, check it against this file. If they contradic
 Structure code top-down: entry points at the top, implementation details at the bottom.
 
 Put an empty line between logical blocks. Code should read like text with paragraphs.
+
+# Debugging
+
+After 3 failed fixes, stop. Name the assumption that can be wrong.
 
 # Version control
 
