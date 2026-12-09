@@ -67,7 +67,7 @@ A code review (level medium) found 7 issues. Fixed: the gate allows a Read of th
 
 `./install` makes the 2 links: `~/.local/bin/claude-worker` and `~/.config/herdr-core/templates`.
 
-Then `hc templates` shows the generic `worker` and the role shortcuts `builder`, `verifier`, `reviewer` and `researcher`, each also with `-fable`. Each template starts `claude-worker` with opus-5-5 (or fable-5-2 for `-fable`) and the 140k window. The `orch` and `orch-fable` templates start an orchestrator (see "Orchestrator"). The hc terminal name must start with `sc.`, for example `sc.docs`. Otherwise `launch.sh` stops with exit 2.
+Then `hc templates` shows the generic `worker` and the read-only `verifier`, each also with `-fable`. The runs below used a `builder` template. It was the same as `worker` except for 1 sentence, and it was removed. Each template starts `claude-worker` with opus-5-5 (or fable-5-2 for `-fable`) and the 140k window. The `orch` and `orch-fable` templates start an orchestrator (see "Orchestrator"). The hc terminal name must start with `sc.`, for example `sc.docs`. Otherwise `launch.sh` stops with exit 2.
 
 Template runs (140k, native mid-turn continuation after each compaction, 1 user text entry, 0 repeated part reads, marker):
 

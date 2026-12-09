@@ -29,12 +29,12 @@ herdr:  <session-id>  dir: <cwd, with ~ for $HOME>  # <what this agent did>
 
 # Self-compact workers
 
-For a long task, delegate to a lean Claude Code worker that compacts by itself. Use an hc template: `worker` (generic, the task says what to do), or a role shortcut `builder`, `verifier`, `reviewer` or `researcher`. These use Opus. Add `-fable` for Fable, for example `worker-fable`. Workers compact at about 107k-116k (window 140k).
+For a long task, delegate to a lean Claude Code worker that compacts by itself. Use an hc template: `worker` (generic, the task says what to do), or `verifier` (runs checks, changes no code). These use Opus. Add `-fable` for Fable, for example `worker-fable`. Workers compact at about 107k-116k (window 140k).
 
 To coordinate many workers, start an orchestrator with `orch` or `orch-fable`, named `sc.orch-<goal>`. It keeps the MCP servers, plugins and skills, and compacts at about 167k (window 200k).
 
 ```sh
-hc run --bg --name sc.builder-auth builder "<task>. Report with hc send $HC_TERMINAL_ID when done or stuck."
+hc run --bg --name sc.builder-auth worker "<task>. Report with hc send $HC_TERMINAL_ID when done or stuck."
 ```
 
 - When I say "spawn sc.<template>" (for example `sc.orch-fable` or `sc.worker`), start that hc template with `hc run`, not a Claude subagent. Name the terminal `sc.<role>-<short goal>`, and put the goal and the facts that it needs in the task.

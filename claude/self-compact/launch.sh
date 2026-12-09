@@ -67,7 +67,7 @@ check_hc_name() {
   name="$(hc get "$HC_TERMINAL_ID" --json | jq -r '.name // ""')" || name=""
   if [[ ! "$name" =~ $NAME_RULE ]]; then
     echo "hc terminal name '$name' does not start with 'sc.' (for example sc.builder-auth or sc.docs)." >&2
-    echo "Example: hc run --bg --name sc.builder-auth builder \"<task>\"" >&2
+    echo "Example: hc run --bg --name sc.builder-auth worker \"<task>\"" >&2
     exit 2
   fi
 }
