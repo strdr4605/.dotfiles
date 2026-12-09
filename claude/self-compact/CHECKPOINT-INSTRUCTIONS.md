@@ -57,4 +57,4 @@ If your task is to start and coordinate workers, VERIFIED PROGRESS is a worker l
 
 ## Completion
 
-When the full task is done and verified, write `CLAUDE_SC_POC_COMPLETE` in your final message. Do not write this marker at a different time.
+When the full task is done and verified, write `CLAUDE_SC_COMPLETE` in your final message. Do not write this marker at a different time.

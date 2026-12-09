@@ -202,10 +202,10 @@ test('Stop: block once per compaction, with the NEXT ACTION', () => {
 
   // Completion marker after a new compaction: allow.
   t.run({ hook_event_name: 'PostCompact', session_id: A, trigger: 'auto', compact_summary: 's' });
-  assert.equal(stop('All done. CLAUDE_SC_POC_COMPLETE').stdout, '');
+  assert.equal(stop('All done. CLAUDE_SC_COMPLETE').stdout, '');
 
   // No last_assistant_message: read the marker from the transcript tail.
-  t.transcript(A, [assistant(1000, 'CLAUDE_SC_POC_COMPLETE')]);
+  t.transcript(A, [assistant(1000, 'CLAUDE_SC_COMPLETE')]);
   const fromTranscript = t.run({ hook_event_name: 'Stop', session_id: A, stop_hook_active: false, transcript_path: t.transcriptPath(A) });
   assert.equal(fromTranscript.stdout, '');
 });

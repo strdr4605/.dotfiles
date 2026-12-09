@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Self-compact POC: one entry for all Claude Code hook events.
+// Self-compact worker: one entry for all Claude Code hook events.
 // Input: hook JSON on stdin. Output: hook JSON or plain text on stdout.
 // The hook always exits 0. A failure in this script must not stop the worker.
 
@@ -7,12 +7,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const DIR = process.env.CLAUDE_SC_DIR || path.join(os.homedir(), '.local/state/claude-sc-poc');
+const DIR = process.env.CLAUDE_SC_DIR || path.join(os.homedir(), '.local/state/claude-sc');
 const WARN = Number(process.env.CLAUDE_SC_WARN) || 55000;
 const GATE = Number(process.env.CLAUDE_SC_GATE) || 62000;
 const MAX_CHECKPOINT_BYTES = 8000;
 const FIELDS = ['GOAL', 'CONSTRAINTS', 'VERIFIED PROGRESS', 'BLOCKER', 'NEXT ACTION'];
-const COMPLETE_MARKER = 'CLAUDE_SC_POC_COMPLETE';
+const COMPLETE_MARKER = 'CLAUDE_SC_COMPLETE';
 const TRANSCRIPT_TAIL_BYTES = 2 * 1024 * 1024;
 const COMPACT_PAIR_MS = 10_000; // Live pairs came 70-100 ms apart. Compactions came 45 s or more apart.
 
@@ -63,7 +63,7 @@ function main() {
 // --- Event handlers ---
 
 function onSessionStart(input, s) {
-  let context = `Self-compact POC. The checkpoint file for this session is ${s.checkpointPath}. Write the checkpoint to this exact path with the Write tool.`;
+  let context = `Self-compact worker. The checkpoint file for this session is ${s.checkpointPath}. Write the checkpoint to this exact path with the Write tool.`;
 
   if (input.source === 'compact') {
     s.recordCompaction('SessionStart');

@@ -39,7 +39,7 @@ main() {
   claude="$(claude_bin)"
   settings="$(write_settings)"
 
-  # These variables override --autocompact. The POC uses only the flag.
+  # These variables override --autocompact. The worker uses only the flag.
   unset CLAUDE_CODE_AUTO_COMPACT_WINDOW CLAUDE_AUTOCOMPACT_PCT_OVERRIDE
 
   local args=(
@@ -93,7 +93,7 @@ set_thresholds() {
   CLAUDE_SC_WARN=$(( CLAUDE_SC_GATE - 7000 ))
 
   export CLAUDE_SC_ROOT="$ROOT" CLAUDE_SC_WARN CLAUDE_SC_GATE CLAUDE_SC_AUTO
-  export CLAUDE_SC_DIR="${CLAUDE_SC_DIR:-$HOME/.local/state/claude-sc-poc}"
+  export CLAUDE_SC_DIR="${CLAUDE_SC_DIR:-$HOME/.local/state/claude-sc}"
   mkdir -p -m 700 "$CLAUDE_SC_DIR"
 }
 

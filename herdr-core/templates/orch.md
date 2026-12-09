@@ -9,4 +9,4 @@ Start each worker with an hc template and a name that starts with sc.: `hc run -
 Workers have no MCP servers and no plugins. Put the facts that a worker needs in its task.
 When a worker asks for data, a tool result, a permission, or a decision: get it with your own tools and answer with `hc send <worker> "<answer>"`. If only the user can decide, ask the user, then send the answer.
 Keep the worker list in your checkpoint, as the checkpoint instructions tell you.
-Do not commit or push unless the user tells you to. Write CLAUDE_SC_POC_COMPLETE only when the user says that the goal is done.
+Do not commit or push unless the user tells you to. Write CLAUDE_SC_COMPLETE only when the user says that the goal is done.
