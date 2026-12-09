@@ -86,7 +86,7 @@ full_mode() {
 # The gate is 5k below that start, the warning 7k below the gate. This gives the measured
 # values for 100k (55k, 62k) and 140k (95k, 102k). Other windows are calculated, not measured.
 set_thresholds() {
-  [[ "$1" =~ ^[0-9]+k$ ]] && (( ${1%k} >= 60 )) || { echo "WINDOW must be a number of k, 60k or more, for example 140k, not '$1'" >&2; exit 2; }
+  [[ "$1" =~ ^[0-9]+k$ ]] && (( ${1%k} >= 100 )) || { echo "WINDOW must be a number of k, 100k or more (Claude Code minimum), for example 140k, not '$1'" >&2; exit 2; }
 
   CLAUDE_SC_AUTO=$(( ${1%k} * 1000 ))
   CLAUDE_SC_GATE=$(( CLAUDE_SC_AUTO - 38000 ))

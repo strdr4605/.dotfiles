@@ -85,7 +85,7 @@ Fable compacts in the same range as the other models (107k-116k). WARN 95k and G
 
 Changes for the orchestrator:
 
-- `launch.sh` accepts any window `NNNk` (60k or more). GATE = window - 38k, WARN = GATE - 7k. This gives the measured values for 100k and 140k. Other windows are calculated.
+- `launch.sh` accepts any window `NNNk` (100k or more, the Claude Code minimum). GATE = window - 38k, WARN = GATE - 7k. This gives the measured values for 100k and 140k. Other windows are calculated.
 - A single `hc ls`, `hc read`, `hc get`, `hc wait` or `hc send` command is not a change for the gate. A pipe, a redirect, a second command or a command substitution makes it a change.
 - `CHECKPOINT-INSTRUCTIONS.md`: a worker sends each question or request for missing data, tools or permissions to its parent with `hc send`, writes it in BLOCKER, and waits. An orchestrator keeps a worker list in VERIFIED PROGRESS and runs `hc ls` first after compaction.
 
