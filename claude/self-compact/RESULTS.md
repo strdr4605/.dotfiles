@@ -40,12 +40,12 @@ All runs: 1 user text entry, 0 Bash commands that read a data file (p140-haiku r
 
 1. **Lean baseline**: 12,484 tokens (see `BASELINE.md`). The tool list saved 21,064, `--no-chrome` with the tool list another 11,707, plugins 2,216, user instruction files 2,426, MCP servers 144 at the first request.
 2. **`enabledPlugins: false` in `--settings`**: yes, it overrides the user setting (see `BASELINE.md`).
-3. **Compaction start for `--autocompact 100k`**: preTokens 66,339 to 71,050 with the POC hooks. The status line shows "10% until auto-compact" at 60k. This agrees with window - 20k output reserve - 13k buffer = 67k. Native only (no hooks, no instructions) compacted at 76,508 and 79,041, after a request of 67,149 and 69,645 tokens. Thus the start is near 67k in both setups. The trigger point relative to the last request is different. Consequence: WARN 75k and GATE 90k never fire. `launch.sh` now uses WARN 55k and GATE 62k for 100k (gate 5k below the start, plan section 4). The 120k values (WARN 75k, GATE 82k) are calculated, not measured. For `--autocompact 140k` the start is 108,662 and 110,786 (last request 99,469 and 101,593), so WARN 95k, GATE 102k. In that run the warning fired at 98,467 and 100,600, and 1 tool call above the gate was allowed with a fresh checkpoint.
+3. **Compaction start for `--autocompact 100k`**: preTokens 66,339 to 71,050 with the POC hooks. The status line shows "10% until auto-compact" at 60k. This agrees with window - 20k output reserve - 13k buffer = 67k. Native only (no hooks, no instructions) compacted at 76,508 and 79,041, after a request of 67,149 and 69,645 tokens. Thus the start is near 67k in both setups. The trigger point relative to the last request is different. Consequence: WARN 75k and GATE 90k never fire. `launch.sh` now uses WARN 55k and GATE 62k for 100k (gate 5k below the start). The 120k values (WARN 75k, GATE 82k) are calculated, not measured. For `--autocompact 140k` the start is 108,662 and 110,786 (last request 99,469 and 101,593), so WARN 95k, GATE 102k. In that run the warning fired at 98,467 and 100,600, and 1 tool call above the gate was allowed with a fresh checkpoint.
 4. **Continuation**: after each of the 19 auto-compactions the worker continued in the same turn (native loop). The `Stop` fallback did not block in any run. An end-of-turn compaction did not occur, so the `Stop` block after an end-of-turn compaction is tested only with fixtures.
 5. **`PreCompact` with precompute on**: `PreCompact` ran 14-16 s before the `compact_boundary` entry. With precompute off it ran 9-18 s before it. No earlier background summary was seen. The summaries quote the checkpoint and its NEXT ACTION. Idle compaction was not tested: it needs more than 1 hour of idle time.
 6. **Gate detection**: the gate counts Write, Edit, MultiEdit, NotebookEdit, and each Bash command as a change. It compares the time of the last change with the checkpoint mtime. In the gate run, 7 tool calls started above 62k. All 7 were allowed because the worker wrote a checkpoint after each step after the warning. A live deny did not occur. The deny path is tested only with fixtures.
 
-## Native compaction alone (plan step 5)
+## Native compaction alone
 
 With this small task, native compaction alone also continued, kept the constraints, and did not repeat work. This POC does not show better summary quality with the hooks. The hooks add a known checkpoint path, a restore that you can check in the log, and a `Stop` fallback.
 
@@ -65,12 +65,7 @@ A code review (level medium) found 7 issues. Fixed: the gate allows a Read of th
 
 ## Use with hc
 
-The POC is not on master. Make 2 symlinks to the `poc/self-compact` workspace:
-
-```sh
-ln -sfn ~/.dotfiles-self-compact/claude/self-compact/launch.sh ~/.local/bin/claude-worker
-ln -sfn ~/.dotfiles-self-compact/herdr-core/templates ~/.config/herdr-core/templates
-```
+`./install` makes the 2 links: `~/.local/bin/claude-worker` and `~/.config/herdr-core/templates`.
 
 Then `hc templates` shows the generic `worker` and the role shortcuts `builder`, `verifier`, `reviewer` and `researcher`, each also with `-fable`. Each template starts `claude-worker` with opus-5-5 (or fable-5-2 for `-fable`) and the 140k window. The `orch` and `orch-fable` templates start an orchestrator (see "Orchestrator"). The hc terminal name must start with `sc.`, for example `sc.docs`. Otherwise `launch.sh` stops with exit 2.
 

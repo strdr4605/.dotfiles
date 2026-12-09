@@ -1,4 +1,4 @@
-// Fixture tests for hook.mjs (plan section 5 step 1). Run: node --test claude/self-compact/hook.test.mjs
+// Fixture tests for hook.mjs. Run: node --test claude/self-compact/hook.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

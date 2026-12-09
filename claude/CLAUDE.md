@@ -41,5 +41,5 @@ hc run --bg --name sc.builder-auth builder "<task>. Report with hc send $HC_TERM
 - The name must start with `sc.`, for example `sc.builder-auth` or `sc.docs`. The `sc.` prefix shows in `hc ls` that self-compaction is on. `claude-worker` does not start with a different name.
 - The worker has no MCP servers and no plugins. Put the ticket and design facts that it needs in the task.
 - A worker sends its questions and requests for missing data or tools to its parent with `hc send`. Answer them: get the data with your own tools, or ask me.
-- Code and results: `poc/self-compact/claude/` on the `poc/self-compact` branch (workspace `~/.dotfiles-self-compact`).
+- Code and results: `claude/self-compact/` on master.
 - In a folder that Claude Code does not trust yet, the trust dialog stops the first message. Do not answer the dialog. Ask me to accept it. Then send the template body and the task with `hc send`.
