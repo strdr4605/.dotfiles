@@ -1,4 +1,4 @@
-// Fixture tests for hook.mjs (plan section 5 step 1). Run: node --test poc/self-compact/claude/hook-checks.mjs
+// Fixture tests for hook.mjs. Run: node --test claude/self-compact/hook.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -202,10 +202,10 @@ test('Stop: block once per compaction, with the NEXT ACTION', () => {
 
   // Completion marker after a new compaction: allow.
   t.run({ hook_event_name: 'PostCompact', session_id: A, trigger: 'auto', compact_summary: 's' });
-  assert.equal(stop('All done. CLAUDE_SC_POC_COMPLETE').stdout, '');
+  assert.equal(stop('All done. CLAUDE_SC_COMPLETE').stdout, '');
 
   // No last_assistant_message: read the marker from the transcript tail.
-  t.transcript(A, [assistant(1000, 'CLAUDE_SC_POC_COMPLETE')]);
+  t.transcript(A, [assistant(1000, 'CLAUDE_SC_COMPLETE')]);
   const fromTranscript = t.run({ hook_event_name: 'Stop', session_id: A, stop_hook_active: false, transcript_path: t.transcriptPath(A) });
   assert.equal(fromTranscript.stdout, '');
 });
@@ -391,3 +391,23 @@ function assistant(tokens, text = 'ok') {
 function boundary() {
   return { type: 'system', subtype: 'compact_boundary', compactMetadata: { trigger: 'auto', preTokens: 100000 } };
 }
+
+test('Read-only hc commands do not count as a change, other hc forms do', () => {
+  const t = fixture();
+  const bash = () => t.run(toolEvent('PreToolUse', A, t, 'Bash', { command: 'npm test' }));
+  const decision = (out) => out.json?.hookSpecificOutput?.permissionDecision ?? 'allow';
+  const after = (command) => {
+    t.writeCheckpoint(A, checkpoint('x'));
+    t.setMtime(A, Date.now() - 1000);
+    t.run(toolEvent('PostToolUse', A, t, 'Bash', { command }));
+    return decision(bash());
+  };
+
+  t.transcript(A, [assistant(90000)]);
+  for (const command of ['hc ls', 'hc read t4q', 'hc get t4q --json', 'hc wait t4q', 'hc send t4q "use port 8002; see a|b > c"', "hc send t4q 'x && y'"]) {
+    assert.equal(after(command), 'allow', command);
+  }
+  for (const command of ['hc run --bg --name sc.x worker "t"', 'hc exec --on vm ls', 'hc ls; rm x', 'hc get t4q --json | jq .', 'hc send t4q "$(cat f)"', 'hc send t4q "`id`"', 'hc ls > out.txt', 'echo hc ls']) {
+    assert.equal(after(command), 'deny', command);
+  }
+});

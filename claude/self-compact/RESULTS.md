@@ -6,7 +6,7 @@ Measured 2026-12-07 on the Mac (Claude Code 2.1.337, hc 0.1.23) and on a Linux V
 
 The hooks keep the task through repeated native compaction. 15 live workers on 2 machines did 2 to 4 compactions each, 35 compactions in total. Each worker continued without a user prompt, did not repeat a completed part, kept all constraints, and passed its check. Compaction starts about 33k below the window: 66k-71k for 100k, 107k-115k for 140k.
 
-Pilot window: **140k** (user decision), WARN 95k, GATE 102k. Compaction then starts near the 100k Token Weather smart zone, and a task needs fewer compactions. Known compromise: at compaction the context is 7k-15k above the smart zone.
+Current windows (user decision, 2026-12-08): workers **140k** (WARN 95k, GATE 102k), orchestrator **200k** (compaction at about 167k, WARN 155k, GATE 162k, see "Orchestrator"). Compaction then starts near the 100k Token Weather smart zone, and a task needs fewer compactions. Known compromise: at compaction the context is 7k-15k above the smart zone.
 
 ## Workload
 
@@ -40,12 +40,12 @@ All runs: 1 user text entry, 0 Bash commands that read a data file (p140-haiku r
 
 1. **Lean baseline**: 12,484 tokens (see `BASELINE.md`). The tool list saved 21,064, `--no-chrome` with the tool list another 11,707, plugins 2,216, user instruction files 2,426, MCP servers 144 at the first request.
 2. **`enabledPlugins: false` in `--settings`**: yes, it overrides the user setting (see `BASELINE.md`).
-3. **Compaction start for `--autocompact 100k`**: preTokens 66,339 to 71,050 with the POC hooks. The status line shows "10% until auto-compact" at 60k. This agrees with window - 20k output reserve - 13k buffer = 67k. Native only (no hooks, no instructions) compacted at 76,508 and 79,041, after a request of 67,149 and 69,645 tokens. Thus the start is near 67k in both setups. The trigger point relative to the last request is different. Consequence: WARN 75k and GATE 90k never fire. `launch.sh` now uses WARN 55k and GATE 62k for 100k (gate 5k below the start, plan section 4). The 120k values (WARN 75k, GATE 82k) are calculated, not measured. For `--autocompact 140k` the start is 108,662 and 110,786 (last request 99,469 and 101,593), so WARN 95k, GATE 102k. In that run the warning fired at 98,467 and 100,600, and 1 tool call above the gate was allowed with a fresh checkpoint.
+3. **Compaction start for `--autocompact 100k`**: preTokens 66,339 to 71,050 with the POC hooks. The status line shows "10% until auto-compact" at 60k. This agrees with window - 20k output reserve - 13k buffer = 67k. Native only (no hooks, no instructions) compacted at 76,508 and 79,041, after a request of 67,149 and 69,645 tokens. Thus the start is near 67k in both setups. The trigger point relative to the last request is different. Consequence: WARN 75k and GATE 90k never fire. `launch.sh` now uses WARN 55k and GATE 62k for 100k (gate 5k below the start). The 120k values (WARN 75k, GATE 82k) are calculated, not measured. For `--autocompact 140k` the start is 108,662 and 110,786 (last request 99,469 and 101,593), so WARN 95k, GATE 102k. In that run the warning fired at 98,467 and 100,600, and 1 tool call above the gate was allowed with a fresh checkpoint.
 4. **Continuation**: after each of the 19 auto-compactions the worker continued in the same turn (native loop). The `Stop` fallback did not block in any run. An end-of-turn compaction did not occur, so the `Stop` block after an end-of-turn compaction is tested only with fixtures.
 5. **`PreCompact` with precompute on**: `PreCompact` ran 14-16 s before the `compact_boundary` entry. With precompute off it ran 9-18 s before it. No earlier background summary was seen. The summaries quote the checkpoint and its NEXT ACTION. Idle compaction was not tested: it needs more than 1 hour of idle time.
 6. **Gate detection**: the gate counts Write, Edit, MultiEdit, NotebookEdit, and each Bash command as a change. It compares the time of the last change with the checkpoint mtime. In the gate run, 7 tool calls started above 62k. All 7 were allowed because the worker wrote a checkpoint after each step after the warning. A live deny did not occur. The deny path is tested only with fixtures.
 
-## Native compaction alone (plan step 5)
+## Native compaction alone
 
 With this small task, native compaction alone also continued, kept the constraints, and did not repeat work. This POC does not show better summary quality with the hooks. The hooks add a known checkpoint path, a restore that you can check in the log, and a `Stop` fallback.
 
@@ -55,7 +55,7 @@ A code review (level medium) found 7 issues. Fixed: the gate allows a Read of th
 
 ## Known limits and observations
 
-- Each new run folder shows the Claude Code trust dialog. hc reports the worker as `blocked`. `hc keys <t> down enter` accepts it. The first key send sometimes arrives before the dialog is ready.
+- Each new run folder shows the Claude Code trust dialog. hc reports the worker as `blocked`. The user must accept it. An agent must not answer it. A worker in a subfolder of a trusted folder shows no dialog.
 - `hc run` does not forward the caller's environment. To set `CLAUDE_SC_DIR`, put `env CLAUDE_SC_DIR=... launch.sh ...` in the hc command.
 - After a compaction, the next request is 16k-31k tokens: baseline 12.5k, plus the summary and the restored checkpoint, plus kept recent messages.
 - With 14k-token steps the usage jumps from about 58k to above the start. The gate cannot catch a step of that size. Only the warning and the worker's own checkpoints apply.
@@ -65,14 +65,9 @@ A code review (level medium) found 7 issues. Fixed: the gate allows a Read of th
 
 ## Use with hc
 
-The POC is not on master. Make 2 symlinks to the `poc/self-compact` workspace:
+`./install` makes the 2 links: `~/.local/bin/claude-worker` and `~/.config/herdr-core/templates`.
 
-```sh
-ln -sfn ~/.dotfiles-self-compact/poc/self-compact/claude/launch.sh ~/.local/bin/claude-worker
-ln -sfn ~/.dotfiles-self-compact/herdr-core/templates ~/.config/herdr-core/templates
-```
-
-Then `hc templates` shows the generic `worker` and the role shortcuts `builder`, `verifier`, `reviewer` and `researcher`, each also with `-fable`. Each template starts `claude-worker` with opus-5-5 (or fable-5-2 for `-fable`) and the 140k window. The hc terminal name must start with `sc.`, for example `sc.docs`. Otherwise `launch.sh` stops with exit 2.
+Then `hc templates` shows the generic `worker` and the read-only `verifier`, each also with `-fable`. The runs below used a `builder` template. It was the same as `worker` except for 1 sentence, and it was removed. Each template starts `claude-worker` with opus-5-5 (or fable-5-2 for `-fable`) and the 140k window. The `orch` and `orch-fable` templates start an orchestrator (see "Orchestrator"). The hc terminal name must start with `sc.`, for example `sc.docs`. Otherwise `launch.sh` stops with exit 2.
 
 Template runs (140k, native mid-turn continuation after each compaction, 1 user text entry, 0 repeated part reads, marker):
 
@@ -83,3 +78,30 @@ Template runs (140k, native mid-turn continuation after each compaction, 1 user 
 | sc.builder-vm | builder | Linux VM | opus-5-5 | 14 x 34 KB | 108,941 / 107,047 | ALL 14 OK |
 
 Fable compacts in the same range as the other models (107k-116k). WARN 95k and GATE 102k are correct for Fable too. In each run the trust dialog stopped the template's first message. The template body and the task were sent again by hand. On the Linux VM the template started with no PATH change.
+
+## Orchestrator
+
+`CLAUDE_SC_FULL=1` keeps the user MCP servers, plugins, skills, Chrome and the full tool set. The checkpoint hooks, the window and the status line stay. The `orch` and `orch-fable` templates use it with a 200k window.
+
+Changes for the orchestrator:
+
+- `launch.sh` accepts any window `NNNk` (100k or more, the Claude Code minimum). GATE = window - 38k, WARN = GATE - 7k. This gives the measured values for 100k and 140k. Other windows are calculated.
+- A single `hc ls`, `hc read`, `hc get`, `hc wait` or `hc send` command is not a change for the gate. A pipe, a redirect, a second command or a command substitution makes it a change.
+- `CHECKPOINT-INSTRUCTIONS.md`: a worker sends each question or request for missing data, tools or permissions to its parent with `hc send`, writes it in BLOCKER, and waits. An orchestrator keeps a worker list in VERIFIED PROGRESS and runs `hc ls` first after compaction.
+
+Run orch1 (Mac, 2026-12-08). The orchestrator started 2 workers, then read 16 data parts itself to fill its context. Only the orchestrator had the release code that each worker needed for its last line.
+
+| Session | Template | Window | Parts | preTokens at compaction | Result |
+|---|---|---|---:|---|---|
+| sc.orch-test | orch-fable | 200k | 16 x 34 KB | 170,338 / 175,583 | ALL 16 OK, report to parent, marker |
+| sc.test-a | worker-fable | 133k | 10 x 34 KB + code | 104,210 | ALL 11 OK, marker |
+| sc.test-b | worker-fable | 133k | 6 x 34 KB + code | 100,624 | ALL 7 OK, marker |
+
+- sc.test-b asked for its code before part 1. The orchestrator answered after 12 s, between its own parts. A worker message arrives in the running turn of the orchestrator (`queued_command`).
+- sc.test-a asked 18 s after the first orchestrator compaction. The orchestrator sent the correct code after 9 s.
+- sc.test-b compacted after it got its code and wrote the correct code after compaction.
+- 0 repeated part reads, 0 duplicate result lines, 0 workers started twice, 1 user text entry per session.
+- The workers in this run used a 133k window (a tested option, compaction at 100.6k-104.2k). The templates keep 140k. 200k: compaction at 170k-176k, 3k-9k above the calculated 167k.
+- The worker `Stop` hook blocked once in sc.test-a when it stopped to wait for the answer after a compaction. The worker then checked the parent state, and the answer arrived. The block cost 1 extra turn.
+
+Not tested: an orchestrator that waits for a long time (idle compaction), a gate deny in the orchestrator, MCP data in an answer.

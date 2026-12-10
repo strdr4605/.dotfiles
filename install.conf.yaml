@@ -26,11 +26,14 @@
     ~/.config/herdr-app: ./herdr-app
     ~/.claude/skills/herdr-app: pi/agent/skills/herdr-app
     ~/.claude/skills/herdr-core: pi/agent/skills/herdr-core
+    ~/.claude/skills/pr-author-sessions: claude/skills/pr-author-sessions
     ~/.local/bin/planck-agent: planck-agent/bin/planck-agent
     ~/.config/planck-agent/config.json: planck-agent/config.json
     ~/.config/skhd/skhdrc: planck-agent/skhdrc
     ~/Library/LaunchAgents/planck-agent.plist: planck-agent/planck-agent.plist
     ~/.local/bin/teams-bg: teams-bg/teams-bg
+    ~/.local/bin/claude-worker: claude/self-compact/launch.sh
+    ~/.config/herdr-core/templates: ./herdr-core/templates
 
 
 - shell:

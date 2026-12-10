@@ -6,7 +6,7 @@ Tokens = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`.
 
 ## Result
 
-Baseline **12,484 tokens** (`launch.sh claude-opus-5-5 100k`). Below 20,000, so: `--autocompact 100k`. Native compaction starts at about 67k-71k, so WARN 55k, GATE 62k (plan section 4, gate 5k below the start). Pilot window is 140k (WARN 95k, GATE 102k); see RESULTS.md. `/autocompact` in the worker shows `Window: 100k tokens`.
+Baseline **12,484 tokens** (`launch.sh claude-opus-5-5 100k`). Below 20,000, so: `--autocompact 100k`. Native compaction starts at about 67k-71k, so WARN 55k, GATE 62k (gate 5k below the start). Pilot window is 140k (WARN 95k, GATE 102k); see RESULTS.md. `/autocompact` in the worker shows `Window: 100k tokens`.
 
 ## Launches
 
@@ -31,7 +31,7 @@ Baseline **12,484 tokens** (`launch.sh claude-opus-5-5 100k`). Below 20,000, so:
 - `--tools` without `--no-chrome`: ToolSearch is gone, so the 22 `claude-in-chrome` MCP tools load directly. `--strict-mcp-config` does not remove them. `claudeInChromeDefaultEnabled` is `true` in `~/.claude.json`.
 - `--disable-slash-commands` removes the Skill tool and the skill listing (16,117 chars), but the tool schemas grow from 79,467 to 106,829 chars. Net +4,736. Not used.
 - MCP servers: +144 at the first request, because their tools are deferred and some servers are still connecting. The later cost is not measured. `--strict-mcp-config` stays.
-- User instructions: attachment 7,674 chars, 2,426 tokens. Files: `~/.claude/CLAUDE.md` 1,864 B, `RTK.md` 1,313 B, `agents/AGENTS.md` 1,464 B, `~/AGENTS.md` 1,464 B. The two AGENTS.md files have the same content, so it loads two times. Kept, as the plan says.
+- User instructions: attachment 7,674 chars, 2,426 tokens. Files: `~/.claude/CLAUDE.md` 1,864 B, `RTK.md` 1,313 B, `agents/AGENTS.md` 1,464 B, `~/AGENTS.md` 1,464 B. The two AGENTS.md files have the same content, so it loads two times. Kept on purpose: the worker keeps the user instructions.
 - `launch.sh` request: system 10,070 chars; tools 11,652 chars (`EndConversation` 4,044, `Bash` 3,704, `Read` 1,948, `Edit` 993, `Write` 668, `advisor` 91, placeholder 204); instructions 7,674 chars; POC SessionStart context 344 chars; user SessionStart hook 551 chars.
 
 ## Plugin override

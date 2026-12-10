@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Status line for the self-compact POC: "60k used | WARN 55k | GATE 62k | AUTO 100k".
+// Status line for the self-compact worker: "60k used | WARN 55k | GATE 62k | AUTO 100k".
 // Claude Code gives the status-line JSON on stdin. launch.sh sets the thresholds.
 
 const input = await readStdin();

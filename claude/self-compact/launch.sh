@@ -4,13 +4,16 @@
 #
 # Usage: claude-worker MODEL WINDOW BRIEF_FILE [TOOLS] [MCP_CONFIG] [-- CLAUDE_ARGS...]
 #   MODEL       model ID, for example claude-opus-5-5
-#   WINDOW      100k, 120k or 140k (auto-compact window; use 140k, see RESULTS.md)
+#   WINDOW      auto-compact window, for example 140k (worker) or 200k (orchestrator)
 #   BRIEF_FILE  task brief, sent as the one initial user prompt
 #               ("-" = no prompt, an hc template sends the task)
 #   TOOLS       optional built-in tool list for --tools, must include Write
 #               ("" = Bash,Read,Write,Edit; "default" = the full Claude Code set)
 #   MCP_CONFIG  optional MCP config file, the only MCP servers of the worker ("" = none)
 #   CLAUDE_ARGS optional extra claude flags after "--", for example --permission-mode
+#
+# CLAUDE_SC_FULL=1 keeps the user MCP servers, plugins, skills, Chrome and the full tool set
+# (orchestrator). TOOLS and MCP_CONFIG are then ignored.
 set -euo pipefail
 
 # Resolve the symlink in ~/.local/bin, so that ROOT is the folder of the hooks.
@@ -36,19 +39,19 @@ main() {
   claude="$(claude_bin)"
   settings="$(write_settings)"
 
-  # These variables override --autocompact. The POC uses only the flag.
+  # These variables override --autocompact. The worker uses only the flag.
   unset CLAUDE_CODE_AUTO_COMPACT_WINDOW CLAUDE_AUTOCOMPACT_PCT_OVERRIDE
 
   local args=(
     --model "$model"
     --autocompact "$window"
     --settings "$settings"
-    --strict-mcp-config
-    --no-chrome
     --append-system-prompt "$(<"$ROOT/CHECKPOINT-INSTRUCTIONS.md")"
   )
-  [[ -n "$mcp" ]] && args+=(--mcp-config "$mcp")
-  args+=(--tools "$tools")
+  if ! full_mode; then
+    args+=(--strict-mcp-config --no-chrome --tools "$tools")
+    [[ -n "$mcp" ]] && args+=(--mcp-config "$mcp")
+  fi
 
   if [[ "$brief" == - ]]; then
     exec "$claude" "${args[@]}" ${1+"$@"}
@@ -64,7 +67,7 @@ check_hc_name() {
   name="$(hc get "$HC_TERMINAL_ID" --json | jq -r '.name // ""')" || name=""
   if [[ ! "$name" =~ $NAME_RULE ]]; then
     echo "hc terminal name '$name' does not start with 'sc.' (for example sc.builder-auth or sc.docs)." >&2
-    echo "Example: hc run --bg --name sc.builder-auth builder \"<task>\"" >&2
+    echo "Example: hc run --bg --name sc.builder-auth worker \"<task>\"" >&2
     exit 2
   fi
 }
@@ -74,19 +77,23 @@ usage() {
   exit 2
 }
 
+full_mode() {
+  [[ "${CLAUDE_SC_FULL:-}" == 1 ]]
+}
+
 # The warning and the gate follow the window (RESULTS.md).
-# Native compaction starts about 33k below the window (measured: 66k-71k for 100k, 108.7k-110.8k for 140k).
-# The gate is 5k below that start. The 120k values are calculated, not measured. Pilot window: 140k.
+# Native compaction starts about 33k below the window (measured: 66k-71k for 100k, 107k-116k for 140k).
+# The gate is 5k below that start, the warning 7k below the gate. This gives the measured
+# values for 100k (55k, 62k) and 140k (95k, 102k). Other windows are calculated, not measured.
 set_thresholds() {
-  case "$1" in
-    100k) CLAUDE_SC_WARN=55000 CLAUDE_SC_GATE=62000 CLAUDE_SC_AUTO=100000 ;;
-    120k) CLAUDE_SC_WARN=75000 CLAUDE_SC_GATE=82000 CLAUDE_SC_AUTO=120000 ;;
-    140k) CLAUDE_SC_WARN=95000 CLAUDE_SC_GATE=102000 CLAUDE_SC_AUTO=140000 ;;
-    *) echo "WINDOW must be 100k, 120k or 140k, not '$1'" >&2; exit 2 ;;
-  esac
+  [[ "$1" =~ ^[0-9]+k$ ]] && (( ${1%k} >= 100 )) || { echo "WINDOW must be a number of k, 100k or more (Claude Code minimum), for example 140k, not '$1'" >&2; exit 2; }
+
+  CLAUDE_SC_AUTO=$(( ${1%k} * 1000 ))
+  CLAUDE_SC_GATE=$(( CLAUDE_SC_AUTO - 38000 ))
+  CLAUDE_SC_WARN=$(( CLAUDE_SC_GATE - 7000 ))
 
   export CLAUDE_SC_ROOT="$ROOT" CLAUDE_SC_WARN CLAUDE_SC_GATE CLAUDE_SC_AUTO
-  export CLAUDE_SC_DIR="${CLAUDE_SC_DIR:-$HOME/.local/state/claude-sc-poc}"
+  export CLAUDE_SC_DIR="${CLAUDE_SC_DIR:-$HOME/.local/state/claude-sc}"
   mkdir -p -m 700 "$CLAUDE_SC_DIR"
 }
 
@@ -112,12 +119,17 @@ claude_bin() {
 
 # Copy settings.json and turn off every plugin that the user settings
 # or CLAUDE_CODE_PLUGIN_DIRS turn on. The tracked file cannot list
-# private plugins, because the repository is public.
+# private plugins, because the repository is public. Full mode keeps the plugins.
 write_settings() {
   local out="$CLAUDE_SC_DIR/settings.json" tmp
   tmp="$(mktemp "$CLAUDE_SC_DIR/settings.XXXXXX")"
 
-  jq --argjson off "$(plugins_off)" '.enabledPlugins += $off' "$ROOT/settings.json" >"$tmp"
+  if full_mode; then
+    out="$CLAUDE_SC_DIR/settings-full.json"
+    jq 'del(.enabledPlugins)' "$ROOT/settings.json" >"$tmp"
+  else
+    jq --argjson off "$(plugins_off)" '.enabledPlugins += $off' "$ROOT/settings.json" >"$tmp"
+  fi
   mv "$tmp" "$out"
   echo "$out"
 }
