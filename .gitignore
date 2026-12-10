@@ -17,6 +17,7 @@ pi/agent/npm/node_modules/
 pi/agent/npm/package-lock.json
 bin/islocked
 .DS_Store
+__pycache__/
 
 # claude mods: engine regenerates types and tsconfig on every load
 claude/mods/*/.claude-plugin/types/
