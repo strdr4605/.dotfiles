@@ -89,10 +89,11 @@ set_thresholds() {
   [[ "$1" =~ ^[0-9]+k$ ]] && (( ${1%k} >= 100 )) || { echo "WINDOW must be a number of k, 100k or more (Claude Code minimum), for example 140k, not '$1'" >&2; exit 2; }
 
   CLAUDE_SC_AUTO=$(( ${1%k} * 1000 ))
-  CLAUDE_SC_GATE=$(( CLAUDE_SC_AUTO - 38000 ))
+  CLAUDE_SC_COMPACT=$(( CLAUDE_SC_AUTO - 33000 ))
+  CLAUDE_SC_GATE=$(( CLAUDE_SC_COMPACT - 5000 ))
   CLAUDE_SC_WARN=$(( CLAUDE_SC_GATE - 7000 ))
 
-  export CLAUDE_SC_ROOT="$ROOT" CLAUDE_SC_WARN CLAUDE_SC_GATE CLAUDE_SC_AUTO
+  export CLAUDE_SC_ROOT="$ROOT" CLAUDE_SC_WARN CLAUDE_SC_GATE CLAUDE_SC_COMPACT CLAUDE_SC_AUTO
   export CLAUDE_SC_DIR="${CLAUDE_SC_DIR:-$HOME/.local/state/claude-sc}"
   mkdir -p -m 700 "$CLAUDE_SC_DIR"
 }
