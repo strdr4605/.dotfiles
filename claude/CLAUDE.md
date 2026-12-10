@@ -5,21 +5,7 @@
 
 - `slack-latest [hours] [-n]`: print recent Slack messages as plain text. Default is 24 hours. `-n` skips the fetch. Read-only. Use it when I ask about Slack.
 - `pr-resume <PR>`: reopen the sessions in the PR `author-sessions` block. Run it inside Herdr or an hc terminal.
-
-# PR author-sessions note
-
-When you create a PR, or push to an open PR, keep this hidden block at the end of the PR body, before the generated-with footer. `pr-resume` parses it: on each line keep one ID, `dir:`, and one path without spaces, with `~` for $HOME.
-
-```markdown
-<!-- author-sessions
-updated: <YYYY-MM-DD>
-main:   <session-id>  dir: <cwd>  # <what this session did>
-herdr:  <session-id>  dir: <cwd>  # <what this agent did>
--->
-```
-
-- `main` is your session. Add one `herdr` line for each Herdr or hc agent that you started or prompted for this PR. Do not add subagents. Herdr: ID `herdr agent get <pane> | jq -r '.result.agent.agent_session.value'`, dir `.result.agent.cwd`. hc: ID `jq -r .sessionId ~/.claude/sessions/$(hc get <terminal> --json | jq -r .foreground.pid).json`, dir `.cwd` of `hc get`.
-- On an update or another edit of the PR body, keep the block and its lines, add the new lines, and change `updated`. If an ID is empty, write `unknown` and tell me. Do not guess an ID.
+- When you create a PR, push to an open PR, or edit a PR body, use the `pr-author-sessions` skill.
 
 # Self-compact workers
 

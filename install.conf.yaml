@@ -26,6 +26,7 @@
     ~/.config/herdr-app: ./herdr-app
     ~/.claude/skills/herdr-app: pi/agent/skills/herdr-app
     ~/.claude/skills/herdr-core: pi/agent/skills/herdr-core
+    ~/.claude/skills/pr-author-sessions: claude/skills/pr-author-sessions
     ~/.local/bin/planck-agent: planck-agent/bin/planck-agent
     ~/.config/planck-agent/config.json: planck-agent/config.json
     ~/.config/skhd/skhdrc: planck-agent/skhdrc
