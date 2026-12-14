@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Status line for the self-compact worker: "[#################~=!] 94% 100.3k/107.0k WARN".
+// Status line for the self-compact worker: "█████████████████╏▓┃ 94% 100.3k/107.0k WARN".
 // Claude Code gives the status-line JSON on stdin. launch.sh sets the window and the thresholds.
 //
 // The bar has 20 cells, each 5% of the start of native compaction (CLAUDE_SC_COMPACT, about 33k
 // below the window). A full bar agrees with "0% until auto-compact" of Claude Code. The format
-// is the same as context-bar.ts of disler/self-compact-pi-agent:
-//   # used and cached   = used, not cached   - free
-//   ~ WARN   ! GATE
+// has the same layout as context-bar.ts of disler/self-compact-pi-agent, with shade blocks and no brackets:
+//   █ used and cached   ▓ used, not cached   ░ free
+//   ╏ WARN   ┃ GATE
 // A marker sits in the cell whose upper bound is its threshold. When 2 markers share a cell,
-// the stronger one shows: ! before ~.
+// the stronger one shows: ┃ before ╏.
 // The tag after the numbers is WARN or GATE when the used tokens are at or above that threshold.
 // The tag is BLOCKED at the gate when the checkpoint is not fresh: hook.mjs then denies the tools.
 // After the tag comes the checkpoint of this session, with the time of the last save:
@@ -17,7 +17,7 @@
 //   ✗ 14:32   from WARN up, a change came after the save (yellow at WARN, red at the gate)
 //   ∅         no checkpoint (dim below WARN, then yellow, red at the gate)
 // "↻2" at the end is the number of compactions of this session.
-// Colors: WARN and ~ yellow, GATE, BLOCKED and ! red, # green, = cyan, - dim, ↻ magenta. NO_COLOR turns them off.
+// Colors: WARN and ╏ yellow, GATE, BLOCKED and ┃ red, █ green, ▓ cyan, ░ dim, ↻ magenta. NO_COLOR turns them off.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -29,7 +29,7 @@ const RED = 31;
 const GREEN = 32;
 const DIM = 2;
 const MAGENTA = 35;
-const CELL_COLORS = { '#': GREEN, '=': 36, '-': DIM, '~': YELLOW, '!': RED };
+const CELL_COLORS = { '█': GREEN, '▓': 36, '░': DIM, '╏': YELLOW, '┃': RED };
 
 const input = await readStdin();
 console.log(statusLine(input, process.env));
@@ -48,14 +48,14 @@ function statusLine(input, env) {
   const bar = renderBar({
     usedPct: usage ? pct(usage.used) : null,
     cachedPct: usage ? pct(usage.cached) : 0,
-    marks: [[warn, '~'], [gate, '!']].map(([tokens, mark]) => [pct(tokens), mark]),
+    marks: [[warn, '╏'], [gate, '┃']].map(([tokens, mark]) => [pct(tokens), mark]),
   });
 
   const level = !usage ? '' : usage.used >= gate ? 'GATE' : usage.used >= warn ? 'WARN' : '';
   const tag = level === 'GATE' && session && !session.fresh ? 'BLOCKED' : level;
 
   return [
-    `[${[...bar].map(cell => paint(cell, CELL_COLORS[cell])).join('')}]`,
+    [...bar].map(cell => paint(cell, CELL_COLORS[cell])).join(''),
     usage ? `${Math.round(Math.min(100, pct(usage.used)))}%` : '--%',
     `${formatTokens(usage?.used)}/${formatTokens(compact)}`,
     tag && paint(tag, tag === 'WARN' ? YELLOW : RED),
@@ -111,12 +111,12 @@ function usedTokens(input) {
 // marks: [percent, character] pairs, weakest first. A later mark overwrites an earlier one in the same cell.
 function renderBar({ usedPct, cachedPct, marks }) {
   const width = 100 / CELLS;
-  const cells = new Array(CELLS).fill('-');
+  const cells = new Array(CELLS).fill('░');
 
   if (usedPct !== null) {
     const used = clamp(Math.ceil(clamp(usedPct, 0, 100) / width), 0, CELLS);
     const cached = Math.min(used, clamp(Math.ceil(clamp(cachedPct, 0, 100) / width), 0, CELLS));
-    for (let i = 0; i < used; i++) cells[i] = i < cached ? '#' : '=';
+    for (let i = 0; i < used; i++) cells[i] = i < cached ? '█' : '▓';
   }
 
   for (const [pct, mark] of marks) cells[clamp(Math.ceil(pct / width) - 1, 0, CELLS - 1)] = mark;
