@@ -118,9 +118,11 @@ test('native manual/extension/overflow routing passes through; threshold cancels
 
 test('both commands preserve gauge ownership', async () => {
   await harness(async ({ extension, ctx, statuses }) => {
-    assert.equal(statuses.length, 0);
+    assert.equal(statuses.length, 1);
+    assert.equal(statuses[0][0], 'self-compact');
+    assert.match(statuses[0][1], /^▓{11}╏▓{7}┃ 100% 50\.0k\/50\.0k GATE ∅$/);
     for (const command of extension.commands.values()) await command.handler('', ctx);
-    assert.equal(statuses.length, 0);
+    assert.equal(statuses.length, 1);
   });
 });
 

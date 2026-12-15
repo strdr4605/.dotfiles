@@ -1,9 +1,25 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { statusLine } from "./statusline.ts";
+import { DEFAULT_SPECS, resolveThresholds } from "./upstream/apps/self-compact/extensions/self-compact/thresholds.ts";
+import { latestAssistantUsage } from "./upstream/apps/self-compact/extensions/self-compact/state.ts";
 import selfCompact from "./upstream/apps/self-compact/extensions/self-compact/self-compact.ts";
 import { hasCompactionMaterial, keepRecentTokens } from "./upstream/apps/self-compact/extensions/self-compact/summary.ts";
 
 /** Keep upstream's handoff state machine. Pi 1.8.0 owns summary generation. */
 export default function scopedSelfCompact(pi: ExtensionAPI) {
+  let requestRender: (() => void) | undefined;
+  let line = "";
+  let model = "";
+
+  function refresh(ctx: ExtensionContext) {
+    if (!ctx.hasUI) return;
+    model = ctx.model?.id ?? "no-model";
+    line = gauge(pi, ctx);
+    if (ctx.mode === "tui") requestRender?.();
+    else ctx.ui.setStatus("self-compact", line);
+  }
+
   const adapted = new Proxy(pi, {
     get(target, key) {
       if (key === "on") return (event: string, handler: Function) => target.on(event as any, (data: any, ctx: ExtensionContext) => {
@@ -25,7 +41,7 @@ export default function scopedSelfCompact(pi: ExtensionAPI) {
           return;
         }
         // Do not advertise a checkpoint or queue repeated follow-ups when the
-        // checkpoint tool cannot compact. Token Weather still sees real usage.
+        // checkpoint tool cannot compact. The footer still sees real usage.
         const guidanceContext = material ? ctx : new Proxy(ctx, {
           get(target, key) {
             if (key === "getContextUsage") return () => undefined;
@@ -53,7 +69,9 @@ export default function scopedSelfCompact(pi: ExtensionAPI) {
             }
             if (!/^NEXT ACTION:\s*\S[^\n]*$/.test(note.trim().split("\n").at(-1) ?? "")) throw new Error(CHECKPOINT_RULE);
 
-            return tool.execute(id, args, signal, update, withoutGauge(ctx));
+            const result = await tool.execute(id, args, signal, update, withoutGauge(ctx));
+            refresh(ctx);
+            return result;
           },
         });
       };
@@ -63,6 +81,70 @@ export default function scopedSelfCompact(pi: ExtensionAPI) {
   });
 
   selfCompact(adapted);
+
+  pi.on("session_start", (_event, ctx) => {
+    refresh(ctx);
+    if (ctx.mode !== "tui") return;
+    ctx.ui.setFooter(tui => {
+      requestRender = () => tui.requestRender();
+      return {
+        dispose() { requestRender = undefined; },
+        invalidate() {},
+        render(width) {
+          const space = width - visibleWidth(line);
+          if (space <= 0) return [truncateToWidth(line, width)];
+          const left = truncateToWidth(model, space - 1);
+          return [left + " ".repeat(space - visibleWidth(left)) + line];
+        },
+      };
+    });
+  });
+
+  pi.on("tool_result", (event, ctx) => {
+    if (["edit", "write", "bash"].includes(event.toolName)) {
+      pi.appendEntry(MUTATION, { lastMutateAt: Date.now() });
+      refresh(ctx);
+    }
+  });
+  pi.on("session_tree", (_, ctx) => refresh(ctx));
+  pi.on("model_select", (_, ctx) => refresh(ctx));
+  pi.on("message_end", (_, ctx) => refresh(ctx));
+  pi.on("turn_end", (_, ctx) => refresh(ctx));
+  pi.on("session_compact", (_, ctx) => refresh(ctx));
+  pi.on("session_compact_failed", (_, ctx) => refresh(ctx));
+}
+
+const MUTATION = "self-compact-mutation";
+
+function gauge(pi: ExtensionAPI, ctx: ExtensionContext) {
+  const flag = (name: string) => {
+    const value = pi.getFlag(name);
+    return typeof value === "string" ? value : undefined;
+  };
+  const softAt = flag("compact-soft-at");
+  const at = flag("compact-at");
+  const buffer = flag("compact-buffer");
+  const usage = ctx.getContextUsage();
+  const result = resolveThresholds({
+    softAt: softAt ?? DEFAULT_SPECS.softAt,
+    at: at ?? DEFAULT_SPECS.at,
+    buffer: buffer ?? DEFAULT_SPECS.buffer,
+  }, ctx.model?.contextWindow ?? usage?.contextWindow ?? 0, { fromDefaults: !softAt && !at && !buffer });
+  if (!result.ok) return "REJECTED";
+
+  const branch = ctx.sessionManager.getBranch();
+  const state = latestState(branch);
+  const mutation = branch.findLast(entry => entry.type === "custom" && entry.customType === MUTATION);
+  return statusLine({
+    tokens: usage?.tokens ?? null,
+    cachedTokens: latestAssistantUsage(branch as never[])?.cacheRead ?? 0,
+    warnTokens: result.thresholds.warnTokens,
+    forcedTokens: result.thresholds.forcedTokens,
+    savedAt: state?.handoff?.savedAt,
+    lastMutateAt: mutation?.type === "custom" ? (mutation.data as { lastMutateAt: number }).lastMutateAt : 0,
+    cycle: state?.cycle,
+    noColor: !!process.env.NO_COLOR || !process.stdout.isTTY || ctx.mode !== "tui",
+  });
 }
 
 const NATIVE_INTENT = "self-compact-native-intent";

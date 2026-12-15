@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
+import { statusLine } from './statusline.ts';
 import { PI_DIST } from './pi-dist.mjs';
 
 const { loadExtensions } = await import(join(PI_DIST, 'core/extensions/loader.js'));
@@ -20,13 +22,13 @@ for (const role of ['pi-worker', 'pi-verifier']) {
   });
 }
 
-test('adapter keeps Token Weather footer/status and passes manual/overflow to native Pi', async () => {
+test('adapter owns footer, keeps Token Weather status and passes manual/overflow to native Pi', async () => {
   const loaded = await loadExtensions([join(root, 'adapter.ts'), join(root, '../../pi/agent/extensions/token-weather.ts')], root);
   assert.deepEqual(loaded.errors, []);
   const [adapter, weather] = loaded.extensions;
   for (const [name, value] of Object.entries({ 'compact-soft-at': '100k', 'compact-at': '120k', 'compact-buffer': '20k' })) loaded.runtime.flagValues.set(name, value);
   const statuses = new Map();
-  let footerCalls = 0;
+  let footer;
   let appended = 0;
   const entries = [];
   loaded.runtime.appendEntry = (customType, data) => { appended++; entries.push({ customType, data }); };
@@ -36,7 +38,7 @@ test('adapter keeps Token Weather footer/status and passes manual/overflow to na
     sessionManager: { getBranch: () => [] },
     getContextUsage: () => ({ tokens: 1000, contextWindow: 200000, percent: 0.5 }),
     isIdle: () => true,
-    ui: { setFooter: () => { footerCalls++; }, setStatus: (key, value) => statuses.set(key, value), notify() {} },
+    ui: { setFooter: factory => { footer = factory({ requestRender() {} }); }, setStatus: (key, value) => statuses.set(key, value), notify() {} },
   };
   const emit = async (extension, name, data) => {
     let result;
@@ -46,7 +48,9 @@ test('adapter keeps Token Weather footer/status and passes manual/overflow to na
   try {
     await emit(adapter, 'session_start', { reason: 'startup' });
     await emit(weather, 'session_start', { reason: 'startup' });
-    assert.equal(footerCalls, 0);
+    const line = statusLine({ tokens: 1000, cachedTokens: 0, warnTokens: 120000, forcedTokens: 140000, noColor: true });
+    assert.equal(stripVTControlCharacters(footer.render(80)[0]), 'test' + line.padStart(76));
+    assert.match(line, /^▓░{16}╏░┃ /);
     assert.ok(statuses.get('token-weather').includes('smart zone'));
     assert.equal(statuses.has('self-compact'), false);
     await adapter.commands.get('self-compact-info').handler('', ctx);
