@@ -1,13 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PI_DIST } from './pi-dist.mjs';
 
 const { ProgramStatusReporter } = await import(join(PI_DIST, 'modes/interactive/program-status-reporter.js'));
 
+// Sanitized replay of a real smoke run, in the order Pi emitted it. verification/ is gitignored,
+// so a clean checkout has no rpc.jsonl: the event sequence lives here instead. Tool traffic,
+// extension UI traffic and message bodies are dropped; the status reporter only reads these fields.
+const events = [
+  { type: 'agent_start' },
+  { type: 'message_end', message: { role: 'assistant', stopReason: 'toolUse' } },
+  { type: 'compaction_start', reason: 'manual' },
+  { type: 'agent_settled', aborted: false },
+  { type: 'compaction_end', reason: 'manual', aborted: false },
+  { type: 'agent_start' },
+  { type: 'message_end', message: { role: 'custom', customType: 'self-compact-handoff' } },
+  { type: 'message_end', message: { role: 'assistant', stopReason: 'stop' } },
+  { type: 'agent_settled', aborted: false },
+];
+
 test('actual smoke event replay exposes intermediate root done before handoff', () => {
-  const events = readFileSync(new URL('./verification/2026-12-06T19-35-52.774Z/rpc.jsonl', import.meta.url), 'utf8').trim().split('\n').map(JSON.parse);
   const reports = [];
   const reporter = new ProgramStatusReporter(() => ({ setProgramStatus: status => reports.push(status) }), () => 'self-compact-review');
   const handoff = events.findIndex(e => e.type === 'message_end' && e.message?.customType === 'self-compact-handoff');

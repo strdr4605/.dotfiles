@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -64,7 +64,7 @@ try {
   const entries = readFileSync(join(dir, 'sessions', sessions[0]), 'utf8').trim().split('\n').map(JSON.parse);
   const phases = entries.filter(e => e.customType === 'self-compact-phase').map(e => e.data.level);
   assert.deepEqual(phases.slice(0, 3), ['notice', 'warning', 'forced']);
-  const result = { result: 'PASS', cycles, summaryFailures, node: process.version, pi: '1.8.0', notice: 6000, warning: 10000, gate: 14000, phases, session: sessions[0], humanPrompts: 1, prematureSettled, handoffs: events.filter(e => e.type === 'message_end' && e.message?.customType === 'self-compact-handoff').length, agentStarts: events.filter(e => e.type === 'agent_start').length, note, dir };
+  const result = { result: 'PASS', cycles, summaryFailures, node: process.version, pi: execFileSync(process.env.PI_BIN || 'pi', ['--version'], { encoding: 'utf8' }).trim(), notice: 6000, warning: 10000, gate: 14000, phases, session: sessions[0], humanPrompts: 1, prematureSettled, handoffs: events.filter(e => e.type === 'message_end' && e.message?.customType === 'self-compact-handoff').length, agentStarts: events.filter(e => e.type === 'agent_start').length, note, dir };
   writeFileSync(join(dir, 'result.json'), JSON.stringify(result, null, 2) + '\n');
   console.log(JSON.stringify(result, null, 2));
 } finally {

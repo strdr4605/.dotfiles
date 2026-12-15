@@ -2,7 +2,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getCurrentSystemPrompt, getCurrentTools } from "@earendil-works/pi-ai";
 import fakeProvider from "./upstream/apps/self-compact/tests/harness/fake-provider.ts";
 
-/** Adapt upstream's legacy test provider input to Pi 1.8.0 transcripts. */
+/** Adapt upstream's legacy test provider input to current Pi transcripts. */
 export default function smokeProvider(pi: ExtensionAPI) {
   fakeProvider(new Proxy(pi, {
     get(target, key) {
