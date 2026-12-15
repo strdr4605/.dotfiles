@@ -45,7 +45,7 @@ When Pi drives the browser with `surf`, keep the user oriented:
 - Use names in the form `sc.<role>-<goal>`. Example: `hc run --bg --name sc.worker-auth pi-worker "<task and required facts>. Report with hc send $HC_TERMINAL_ID when done or stuck."` Expand `$HC_TERMINAL_ID` in the parent's shell so the worker receives the parent's terminal ID.
 - A worker has no MCP servers or auto-loaded extensions. Put the ticket and design facts in its task. Answer its `hc send` questions with your tools, or ask me.
 - Check the final reply for `SC_BUILDER_COMPLETE` on its own line. An intermediate `agent_settled` event or hc status of `done` does not mean the task is complete.
-- Code and results: `poc/self-compact/`.
+- Code and results: `pi/self-compact/`.
 
 # Notes
 

@@ -33,7 +33,7 @@
     ~/Library/LaunchAgents/planck-agent.plist: planck-agent/planck-agent.plist
     ~/.local/bin/teams-bg: teams-bg/teams-bg
     ~/.local/bin/claude-worker: claude/self-compact/launch.sh
-    ~/.local/bin/pi-worker: poc/self-compact/launch.sh
+    ~/.local/bin/pi-worker: pi/self-compact/launch.sh
     ~/.config/herdr-core/templates: ./herdr-core/templates
 
 

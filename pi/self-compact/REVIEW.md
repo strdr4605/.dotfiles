@@ -44,9 +44,9 @@ Production fix: wrap command contexts as well. Verify both commands while Token 
 
 Runtime: Node v22.23.4, Pi 1.8.0. The vendored integrity check previously exited 0.
 
-- `node --test poc/self-compact/checks.mjs poc/self-compact/review-checks.mjs poc/self-compact/lifecycle-checks.mjs`: **8 passed, 0 failed** (`t7q`). Includes invalid/blank/oversized/aborted checkpoints, exact-byte notes, two mocked cycles, gate behavior, cancellation and same-note retry, native routing, gauge ownership, and lifecycle replay. Known-defect tests characterize current behavior; they are not evidence that those defects are fixed.
+- `node --test pi/self-compact/checks.mjs pi/self-compact/review-checks.mjs pi/self-compact/lifecycle-checks.mjs`: **8 passed, 0 failed** (`t7q`). Includes invalid/blank/oversized/aborted checkpoints, exact-byte notes, two mocked cycles, gate behavior, cancellation and same-note retry, native routing, gauge ownership, and lifecycle replay. Known-defect tests characterize current behavior; they are not evidence that those defects are fixed.
 - Baseline offline smoke: **PASS**, one human prompt, one handoff, two agent starts, exact checkpoint, resumed file write. Artifacts: `verification/2026-12-06T19-35-52.774Z/`.
-- `SC_REVIEW_CYCLES=2 SC_REVIEW_SUMMARY_FAIL=1 node poc/self-compact/smoke.mjs`: **PASS**, one human prompt, two exact handoffs, three starts, two complete notice/warning/forced sequences, and recovery after an injected summary failure. Artifacts: `verification/2026-12-06T19-42-23.557Z/` (`t7p`).
+- `SC_REVIEW_CYCLES=2 SC_REVIEW_SUMMARY_FAIL=1 node pi/self-compact/smoke.mjs`: **PASS**, one human prompt, two exact handoffs, three starts, two complete notice/warning/forced sequences, and recovery after an injected summary failure. Artifacts: `verification/2026-12-06T19-42-23.557Z/` (`t7p`).
 - Failure exhaustion experiment: three injected summary failures retain the note and lock, retry after 2 s and 4 s, then request explicit intervention. The success-expecting smoke runner exits 1 after its 45 s timeout. This is expected exhaustion evidence, not a passing regression scenario. Artifacts: `verification/2026-12-06T19-39-49.710Z/` (`t7n`). Use failure counts below 3 for the success runner.
 
 ## Live automatic compaction
@@ -66,9 +66,9 @@ No live-provider fault injection, process-kill crash recovery, live PTY/hc compl
 ## Reproduce
 
 ```sh
-node --test poc/self-compact/checks.mjs poc/self-compact/review-checks.mjs poc/self-compact/lifecycle-checks.mjs
-SC_REVIEW_CYCLES=2 SC_REVIEW_SUMMARY_FAIL=1 node poc/self-compact/smoke.mjs
-(cd poc/self-compact && shasum -a 256 -c upstream.sha256)
+node --test pi/self-compact/checks.mjs pi/self-compact/review-checks.mjs pi/self-compact/lifecycle-checks.mjs
+SC_REVIEW_CYCLES=2 SC_REVIEW_SUMMARY_FAIL=1 node pi/self-compact/smoke.mjs
+(cd pi/self-compact && shasum -a 256 -c upstream.sha256)
 ```
 
 Use the pinned Node version for these commands. `lifecycle-checks.mjs` intentionally replays the dated baseline artifact listed above.

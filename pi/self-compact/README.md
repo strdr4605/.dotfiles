@@ -6,7 +6,7 @@ Opt-in Pi worker launcher. No global settings, auto-loaded extensions, or hc def
 
 Verified 2026-12-07 on Node v26.13.1 and Pi 1.8.0 (`/opt/homebrew/bin/pi`): checks 1/1, review checks 9/9, smoke (1 cycle and 3 cycles with 1 summary failure), crash check — all PASS.
 
-`launch.sh` picks the first Node 22+ on PATH (hc terminals do not load the shell setup, so the first `node` can be v16). The check scripts read `poc/self-compact/pi-dist.mjs`, which finds the newest pi in the Homebrew Cellar. Override with `PI_NODE`, `PI_BIN`, or `PI_ROOT`.
+`launch.sh` picks the first Node 22+ on PATH (hc terminals do not load the shell setup, so the first `node` can be v16). The check scripts read `pi/self-compact/pi-dist.mjs`, which finds the newest pi in the Homebrew Cellar. Override with `PI_NODE`, `PI_BIN`, or `PI_ROOT`.
 
 In an hc terminal the terminal name must start with `sc.`, for example `sc.builder-auth`. Otherwise `launch.sh` exits 2. The tests clear `HC_TERMINAL_ID`.
 
@@ -72,13 +72,13 @@ Run from any shell with these absolute paths. These are test programs, not live 
 ```bash
 hc run --bg --name sc-checks --cwd /Users/tudors/.dotfiles \
   /Users/tudors/.nvm/versions/node/v22.23.4/bin/node --test \
-  /Users/tudors/.dotfiles/poc/self-compact/checks.mjs
+  /Users/tudors/.dotfiles/pi/self-compact/checks.mjs
 hc wait sc-checks
 hc read sc-checks --lines 30
 
 hc run --bg --name sc-smoke --cwd /Users/tudors/.dotfiles \
   /Users/tudors/.nvm/versions/node/v22.23.4/bin/node \
-  /Users/tudors/.dotfiles/poc/self-compact/smoke.mjs
+  /Users/tudors/.dotfiles/pi/self-compact/smoke.mjs
 hc wait sc-smoke
 hc read sc-smoke --lines 50
 ```
@@ -105,9 +105,9 @@ Unadapted upstream replaces the entire footer and does not render extension stat
 
 Native overflow recovery remains *available by handler routing*, when Pi auto-compaction is enabled. The local test proves pass-through, not a real provider overflow/retry cycle. No claim is made that it handles every provider error or every pending-handoff race. Check effective compaction settings before a live test. Do not disable native compaction globally. Native threshold compaction is deferred to upstream's self-handoff path only when history can be removed.
 
-Review verification: loader/review tests pass **10/10**, including cancellation, unrelated summaries, active-branch isolation, two cycles, exact notes, and both command contexts. A real SIGKILL after native summary persistence but before ready-state persistence passes restart recovery without another prompt or summary. Run `node poc/self-compact/crash-check.mjs` from the repository root. The test-only `crash-hook.ts` must never be loaded into a worker.
+Review verification: loader/review tests pass **10/10**, including cancellation, unrelated summaries, active-branch isolation, two cycles, exact notes, and both command contexts. A real SIGKILL after native summary persistence but before ready-state persistence passes restart recovery without another prompt or summary. Run `node pi/self-compact/crash-check.mjs` from the repository root. The test-only `crash-hook.ts` must never be loaded into a worker.
 
-Three-cycle smoke with one injected summary failure passes: `SC_REVIEW_CYCLES=3 SC_REVIEW_SUMMARY_FAIL=1 node poc/self-compact/smoke.mjs`. Evidence: `verification/2026-12-06T20-12-54.463Z/result.json`. Crash evidence: `verification/crash-2026-12-06T20-08-40.428Z/result.json`. Vendor SHA-256 verification and launcher shell syntax pass. The lifecycle replay passes by reproducing the historical premature root completion; it is not a fix or a live hc consumer test.
+Three-cycle smoke with one injected summary failure passes: `SC_REVIEW_CYCLES=3 SC_REVIEW_SUMMARY_FAIL=1 node pi/self-compact/smoke.mjs`. Evidence: `verification/2026-12-06T20-12-54.463Z/result.json`. Crash evidence: `verification/crash-2026-12-06T20-08-40.428Z/result.json`. Vendor SHA-256 verification and launcher shell syntax pass. The lifecycle replay passes by reproducing the historical premature root completion; it is not a fix or a live hc consumer test.
 
 **P2 remains blocked: premature terminal completion is not fixed.** Pi 1.8.0 emits public `agent_settled` before deferred handoff continuation. Native `compact()` first aborts and waits for idle; awaiting it inside `agent_before_settle` can abort the boundary or deadlock. Boundary compaction requires an extension-supplied summary, which would violate native-summary preservation. A settlement-aware native compaction transaction is required from Pi. Do not use this POC as a reliable hc task-completion signal. No live PTY/hc wait regression proves otherwise.
 
@@ -119,9 +119,9 @@ This exact command starts an interactive verification builder with explicit runt
 
 ```bash
 hc run --bg --name self-compact-builder --cwd /Users/tudors/.dotfiles \
-  /bin/bash /Users/tudors/.dotfiles/poc/self-compact/launch.sh \
+  /bin/bash /Users/tudors/.dotfiles/pi/self-compact/launch.sh \
   --provider openai-codex --model gpt-6.1-sol --thinking medium \
-  'Read /Users/tudors/.dotfiles/poc/self-compact/README.md and CHECKPOINT.md in the same directory. Validate this scoped POC with the documented checks. Preserve GOAL, CONSTRAINTS, VERIFIED PROGRESS, BLOCKER, and exact NEXT ACTION in every self_compact checkpoint. Do not delegate, commit, push, or change global Pi settings, auto-loaded extensions, or hc defaults. Report verified results and blockers with hc send t6p. Finish your final response with SC_BUILDER_COMPLETE only after all requested work and checks finish.'
+  'Read /Users/tudors/.dotfiles/pi/self-compact/README.md and CHECKPOINT.md in the same directory. Validate this scoped POC with the documented checks. Preserve GOAL, CONSTRAINTS, VERIFIED PROGRESS, BLOCKER, and exact NEXT ACTION in every self_compact checkpoint. Do not delegate, commit, push, or change global Pi settings, auto-loaded extensions, or hc defaults. Report verified results and blockers with hc send t6p. Finish your final response with SC_BUILDER_COMPLETE only after all requested work and checks finish.'
 ```
 
 The model ID matches the current worker runtime. Provider authentication and live availability were not tested. Normal launch uses existing Pi credentials and extension discovery. It does not copy or edit them.
