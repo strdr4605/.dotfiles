@@ -6,7 +6,7 @@ import { latestAssistantUsage, recoverState } from "./upstream/apps/self-compact
 import selfCompact from "./upstream/apps/self-compact/extensions/self-compact/self-compact.ts";
 import { hasCompactionMaterial, keepRecentTokens } from "./upstream/apps/self-compact/extensions/self-compact/summary.ts";
 
-/** Keep upstream's handoff state machine. Pi 1.8.0 owns summary generation. */
+/** Keep upstream's handoff state machine. Pi owns summary generation. */
 export default function scopedSelfCompact(pi: ExtensionAPI) {
   let requestRender: (() => void) | undefined;
   let line = "";

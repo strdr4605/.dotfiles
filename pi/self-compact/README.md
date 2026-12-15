@@ -4,24 +4,24 @@ Opt-in Pi worker launcher. No global settings, auto-loaded extensions, or hc def
 
 ## This machine
 
-Verified on Node v26.15.0 and Pi 1.8.0 (`$HOME/.local/share/pi-1.8.0/bin/pi`): checks 4/4, review checks 10/10, statusline 7/7, lifecycle 1/1, smoke (1 cycle), crash check — all PASS.
+Verified on Node v26.15.0 and Pi 1.10.0 (`/opt/homebrew/bin/pi`): checks 4/4, review checks 10/10, statusline 7/7, lifecycle 1/1, smoke (1 cycle and 3 cycles with 1 summary failure), crash check — all PASS. Pi 1.8.0 gave the same results before 1.10.0 was verified.
 
-`launch.sh` requires Node 22.19.0 or newer, which is what Pi 1.8.0 declares. It searches every `node` on PATH plus `/opt/homebrew/bin/node`, continues past a candidate that is too old, and falls back to the nvm default. An explicit `PI_NODE` is validated the same way and fails fast when it is too old or not a node at all. The check scripts read `pi/self-compact/pi-dist.mjs`, which requires Pi 1.8.0 at `$HOME/.local/share/pi-1.8.0`. Override with `PI_NODE`, `PI_BIN`, or `PI_ROOT`.
+`launch.sh` requires Node 22.19.0 or newer, which is what Pi declares. It searches every `node` on PATH plus `/opt/homebrew/bin/node`, continues past a candidate that is too old, and falls back to the nvm default. An explicit `PI_NODE` is validated the same way and fails fast when it is too old or not a node at all. `launch.sh` uses `pi` from PATH (or `PI_BIN`), then falls back to `pi` next to the chosen Node, in `/opt/homebrew/bin`, and in `$HOME/.local/bin`. The check scripts read `pi/self-compact/pi-dist.mjs`, which finds the installed Pi package from `pi` on PATH. Override with `PI_NODE`, `PI_BIN`, or `PI_ROOT`.
 
 `launch.sh` and the templates do not need `~/.local/bin` on PATH. The templates run `env PATH="$HOME/.local/bin:$PATH" pi-worker …`, and the launcher looks for `hc` in `$HOME/.local/bin` when `command -v hc` fails. A missing `hc` reports its own message.
 
 In an hc terminal the terminal name must start with `sc.`, for example `sc.builder-auth`. Otherwise `launch.sh` exits 2. The tests clear `HC_TERMINAL_ID`.
 
-## Scope and pin
+## Scope and runtime
 
 Upstream: `disler/self-compact-pi-agent@576fe4abda021849f5cde5b6f5796467ffa4bcbd`. See `UPSTREAM.md`, `upstream.sha256`, and `upstream/LICENSE`.
 
-Target runtime:
+Runtime:
 
-- Node: `/Users/tudors/.nvm/versions/node/v22.23.4/bin/node` (`v22.23.4`).
-- Pi: `/Users/tudors/.nvm/versions/node/v22.23.4/lib/node_modules/@earendil-works/pi-coding-agent/dist/cli.js` (`1.8.0`).
+- Node: 22.19.0 or newer (what Pi declares).
+- Pi: the installed version. Verified on 1.10.0 and 1.8.0. No pinned side-by-side install.
 
-`launch.sh` checks both versions. It sets Node's directory on PATH. It does not pin a model and does not reject any provider: the session uses the configured default model.
+`launch.sh` checks the Node version. It sets Node's directory on PATH. It does not pin a model and does not reject any provider: the session uses the configured default model.
 
 The launcher adds only `-e adapter.ts` and these defaults:
 
@@ -106,7 +106,7 @@ The smoke uses 6,000 / 10,000 / 14,000 tokens. The scripted provider reports det
 
 Each run creates `verification/<timestamp>/` with `result.json`, `rpc.jsonl`, `trace.jsonl`, `stderr.log`, `result.txt`, and one session file. `verification/` is ignored by version control.
 
-Verified on installed Pi 1.8.0 / Node 22.23.4:
+Verified on installed Pi 1.10.0 / Node v26.15.0:
 
 - Notice, warning, forced phases in order.
 - Ordinary tool blocked at 14,000 tokens.
@@ -134,7 +134,7 @@ Review verification: loader tests pass **4/4** and review tests **10/10**, inclu
 
 Three-cycle smoke with one injected summary failure passes: `SC_REVIEW_CYCLES=3 SC_REVIEW_SUMMARY_FAIL=1 node pi/self-compact/smoke.mjs`. Evidence: `verification/2026-12-06T20-12-54.463Z/result.json`. Crash evidence: `verification/crash-2026-12-06T20-08-40.428Z/result.json`. Vendor SHA-256 verification and launcher shell syntax pass. The lifecycle replay passes by reproducing the historical premature root completion; it is not a fix or a live hc consumer test.
 
-**P2 remains blocked: premature terminal completion is not fixed.** Pi 1.8.0 emits public `agent_settled` before deferred handoff continuation. Native `compact()` first aborts and waits for idle; awaiting it inside `agent_before_settle` can abort the boundary or deadlock. Boundary compaction requires an extension-supplied summary, which would violate native-summary preservation. A settlement-aware native compaction transaction is required from Pi. Do not use this POC as a reliable hc task-completion signal. No live PTY/hc wait regression proves otherwise.
+**P2 remains blocked: premature terminal completion is not fixed.** Pi emits public `agent_settled` before deferred handoff continuation. Native `compact()` first aborts and waits for idle; awaiting it inside `agent_before_settle` can abort the boundary or deadlock. Boundary compaction requires an extension-supplied summary, which would violate native-summary preservation. A settlement-aware native compaction transaction is required from Pi. Do not use this POC as a reliable hc task-completion signal. No live PTY/hc wait regression proves otherwise.
 
 Other limits: no live model compliance test or real provider overflow/retry cycle was run. Existing locks after history transitions need additional validation. Upstream's compactability helper reads legacy ordinary retention settings and raw branch entries; per-model retention overrides and context-edit-heavy histories need separate validation. A compacted session can still exceed very low smoke thresholds unless test retention is reduced.
 
@@ -171,7 +171,7 @@ hc read self-compact-builder --lines 100
 
 - `launch.sh`: scoped runtime launcher.
 - `adapter.ts`: upstream behavior adapter.
-- `smoke-provider.ts`: legacy upstream fake-provider input adapter for Pi 1.8.0 transcripts; test only.
+- `smoke-provider.ts`: legacy upstream fake-provider input adapter for current Pi transcripts; test only.
 - `smoke.mjs`: bounded deterministic RPC lifecycle test.
 - `checks.mjs`: loader-level display, routing, template and checkpoint checks.
 - `review-checks.mjs`: handoff state machine, routing, mutation ledger and recovery checks.

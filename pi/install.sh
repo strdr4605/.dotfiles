@@ -4,24 +4,6 @@
 
 set -euo pipefail
 
-node_bin="${PI_NODE:-node}"
-# Pi 1.8.0 needs Node >=22.19.0. An explicit PI_NODE is validated like the PATH node.
-if ! "$node_bin" -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || (major === 22 && minor >= 19) ? 0 : 1)'; then
-  echo "Requires Node 22.19.0 or newer to install Pi 1.8.0 (tried $node_bin)" >&2
-  exit 1
-fi
-
-prefix="$HOME/.local/share/pi-1.8.0"
-if [[ "$("$prefix/bin/pi" --version 2>/dev/null || true)" != 1.8.0 ]]; then
-  echo ">>>> Installing Pi 1.8.0 for self-compaction"
-  npm install -g --prefix "$prefix" @earendil-works/pi-coding-agent@1.8.0
-  [[ "$("$prefix/bin/pi" --version)" == 1.8.0 ]]
-fi
-
-if [[ "${1:-}" == --self-compact-only ]]; then
-  exit 0
-fi
-
 packages=(
   "npm:pi-web-access"
   "git:github.com/DietrichGebert/ponytail"

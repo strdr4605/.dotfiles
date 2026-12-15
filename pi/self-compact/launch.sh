@@ -3,7 +3,7 @@ set -euo pipefail
 # Resolve the PATH symlink so the adapter path stays relative to this launcher.
 ROOT="$(dirname "$(/usr/bin/perl -MCwd=abs_path -e 'print abs_path(shift)' "${BASH_SOURCE[0]}")")"
 NODE="${PI_NODE:-}"
-# Pi 1.8.0 needs Node >=22.19.0. An explicit PI_NODE is validated like any candidate.
+# Pi needs Node >=22.19.0. An explicit PI_NODE is validated like any candidate.
 node_ok() {
   local version
   version="$("$1" --version 2>/dev/null || true)"
@@ -27,14 +27,14 @@ if [[ -z "$NODE" && -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]]; then
   if node_ok "$candidate"; then NODE="$candidate"; fi
 fi
 [[ -n "$NODE" ]] || { echo 'Requires Node 22.19.0 or newer; set PI_NODE' >&2; exit 1; }
-PI="${PI_BIN:-$(command -v pi || true)}"
 export PATH="$(dirname "$NODE"):$PATH"
-version="$("$PI" --version 2>/dev/null || true)"
-if [[ -z "${PI_BIN:-}" && "$version" != 1.8.0 ]]; then
-  PI="$HOME/.local/share/pi-1.8.0/bin/pi"
-  version="$("$PI" --version 2>/dev/null || true)"
+PI="${PI_BIN:-$(command -v pi || true)}"
+if [[ -z "$PI" ]]; then
+  for candidate in "$(dirname "$NODE")/pi" /opt/homebrew/bin/pi "$HOME/.local/bin/pi"; do
+    if [[ -x "$candidate" ]]; then PI="$candidate"; break; fi
+  done
 fi
-[[ "$version" == 1.8.0 ]] || { echo 'Requires Pi 1.8.0' >&2; exit 1; }
+[[ -n "$PI" && -x "$PI" ]] || { echo 'Requires Pi; set PI_BIN' >&2; exit 1; }
 has_thresholds=false
 for arg in "$@"; do
   case "$arg" in
