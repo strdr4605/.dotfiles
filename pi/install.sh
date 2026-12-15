@@ -4,8 +4,10 @@
 
 set -euo pipefail
 
-if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)'; then
-  echo "Requires Node 22 or newer to install Pi 1.8.0" >&2
+node_bin="${PI_NODE:-node}"
+# Pi 1.8.0 needs Node >=22.19.0. An explicit PI_NODE is validated like the PATH node.
+if ! "$node_bin" -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || (major === 22 && minor >= 19) ? 0 : 1)'; then
+  echo "Requires Node 22.19.0 or newer to install Pi 1.8.0 (tried $node_bin)" >&2
   exit 1
 fi
 

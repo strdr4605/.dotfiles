@@ -8,26 +8,35 @@ interface StatusInput {
   savedAt?: number | null;
   lastMutateAt?: number;
   cycle?: number;
+  /** Upstream tool lock (state.locked). True means every tool except self_compact is blocked. */
+  locked?: boolean;
   noColor: boolean;
 }
 
+const CELLS = 20;
+
 export function statusLine(input: StatusInput): string {
-  const { tokens, cachedTokens, warnTokens, forcedTokens, savedAt, lastMutateAt = 0, cycle, noColor } = input;
+  const { tokens, cachedTokens, warnTokens, forcedTokens, savedAt, lastMutateAt = 0, cycle, locked = false, noColor } = input;
   const paint = (text: string, color: number) => noColor ? text : `\x1b[${color}m${text}\x1b[0m`;
-  const percent = (n: number) => Math.min(100, n / forcedTokens * 100);
-  const cells = (n: number) => Math.ceil(percent(n) / 5);
+  // A zero cutoff has no scale: show an empty bar and 0% instead of NaN.
+  const percent = (n: number) => forcedTokens > 0 ? Math.min(100, n / forcedTokens * 100) : 0;
+  // Integer math: a float percentage before Math.ceil fills one cell too many.
+  const cells = (n: number) => forcedTokens > 0 ? Math.min(CELLS, Math.ceil(n * CELLS / forcedTokens)) : 0;
   const used = cells(tokens ?? 0);
   const cached = cells(Math.min(cachedTokens, tokens ?? 0));
-  const bar = Array.from({ length: 20 }, (_, i) =>
+  const bar = Array.from({ length: CELLS }, (_, i) =>
     i < cached ? paint("█", 32) : i < used ? paint("▓", 36) : paint("░", 2));
   bar[Math.max(0, cells(warnTokens) - 1)] = paint("╏", 33);
-  bar[19] = paint("┃", 31);
+  bar[CELLS - 1] = paint("┃", 31);
 
   const gate = tokens !== null && tokens >= forcedTokens;
   const warn = tokens !== null && tokens >= warnTokens;
   const fresh = savedAt != null && savedAt > lastMutateAt;
-  const alarm = gate ? 31 : warn ? 33 : 2;
-  const tag = gate ? (savedAt != null && !fresh ? "BLOCKED" : "GATE") : warn ? "WARN" : "";
+  // Same rule as claude/self-compact: at the gate every tool is blocked without a fresh
+  // checkpoint, also when no checkpoint exists. The real upstream lock counts on its own.
+  const blocked = locked || (gate && !fresh);
+  const alarm = gate || locked ? 31 : warn ? 33 : 2;
+  const tag = blocked ? "BLOCKED" : gate ? "GATE" : warn ? "WARN" : "";
   let checkpoint = paint("∅", alarm);
   if (savedAt != null) {
     const time = new Date(savedAt).toTimeString().slice(0, 5);

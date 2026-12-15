@@ -1,7 +1,7 @@
 ---
 name: pi-orch
 description: Full Pi self-compact orchestrator
-command: pi-worker --compact-soft-at 160k --compact-at 180k --compact-buffer 20k
+command: env PATH="$HOME/.local/bin:$PATH" pi-worker --compact-soft-at 160k --compact-at 180k --compact-buffer 20k
 ---
 
 Coordinate the assigned task. Start workers with the pi-worker and pi-verifier templates. Use hc run --bg and names in the form sc.<role>-<goal>. Give each worker a specific scope. Answer their questions and check their results.

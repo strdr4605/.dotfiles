@@ -120,7 +120,7 @@ test('both commands preserve gauge ownership', async () => {
   await harness(async ({ extension, ctx, statuses }) => {
     assert.equal(statuses.length, 1);
     assert.equal(statuses[0][0], 'self-compact');
-    assert.match(statuses[0][1], /^▓{11}╏▓{7}┃ 100% 50\.0k\/50\.0k GATE ∅$/);
+    assert.match(statuses[0][1], /^▓{11}╏▓{7}┃ 100% 50\.0k\/50\.0k BLOCKED ∅$/);
     for (const command of extension.commands.values()) await command.handler('', ctx);
     assert.equal(statuses.length, 1);
   });
@@ -140,6 +140,30 @@ test('no-material pressure leaves tools available without impossible checkpoint 
   }, []);
 });
 
+
+test('mutation ledger mirrors Claude: mutating tools only, no failed results, no read-only hc commands', async () => {
+  await harness(async ({ emit, entries }) => {
+    const mutations = () => entries.filter(entry => entry.customType === 'self-compact-mutation').length;
+    const result = (toolName, input = {}, isError = false) => emit('tool_result', { type: 'tool_result', toolName, toolCallId: 'call', input, content: [], isError });
+    const before = mutations();
+    await result('read', { path: 'x' });
+    await result('view_context', {});
+    await result('write', { path: 'x' }, true);
+    await result('edit', { path: 'x' }, true);
+    await result('bash', { command: 'npm test' }, true);
+    for (const command of ['hc ls', 'hc read t4q', 'hc get t4q --json', 'hc wait t4q', 'hc send t4q "use port 8002; see a|b > c"', "hc send t4q 'x && y'"]) {
+      await result('bash', { command });
+    }
+    assert.equal(mutations(), before, 'reads, failed results and plain hc coordination do not stale the checkpoint');
+    await result('write', { path: 'x' });
+    await result('edit', { path: 'x' });
+    await result('bash', { command: 'npm test' });
+    for (const command of ['hc run --bg --name sc.x worker "t"', 'hc exec --on vm ls', 'hc ls; rm x', 'hc get t4q --json | jq .', 'hc send t4q "$(cat f)"', 'hc send t4q "`id`"', 'hc ls > out.txt', 'echo hc ls']) {
+      await result('bash', { command });
+    }
+    assert.equal(mutations(), before + 11, 'every other mutating result stales the checkpoint');
+  });
+});
 
 test('cancelled intent cannot claim a later unrelated native summary', async () => {
   await harness(async ({ execute, emit, branch }) => {

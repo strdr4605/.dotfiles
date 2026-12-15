@@ -22,6 +22,13 @@ for (const role of ['pi-worker', 'pi-verifier']) {
   });
 }
 
+test('every pi template finds pi-worker without ~/.local/bin on PATH', () => {
+  for (const role of ['pi-worker', 'pi-verifier', 'pi-orch']) {
+    const command = readFileSync(join(templates, `${role}.md`), 'utf8').match(/^command: (.*)$/m)?.[1] ?? '';
+    assert.match(command, /^env PATH="\$HOME\/\.local\/bin:\$PATH" pi-worker /, `${role} does not prepend ~/.local/bin`);
+  }
+});
+
 test('adapter owns footer, keeps Token Weather status and passes manual/overflow to native Pi', async () => {
   const loaded = await loadExtensions([join(root, 'adapter.ts'), join(root, '../../pi/agent/extensions/token-weather.ts')], root);
   assert.deepEqual(loaded.errors, []);
@@ -38,7 +45,7 @@ test('adapter owns footer, keeps Token Weather status and passes manual/overflow
     sessionManager: { getBranch: () => [] },
     getContextUsage: () => ({ tokens: 1000, contextWindow: 200000, percent: 0.5 }),
     isIdle: () => true,
-    ui: { setFooter: factory => { footer = factory({ requestRender() {} }); }, setStatus: (key, value) => statuses.set(key, value), notify() {} },
+    ui: { setFooter: factory => { footer = factory({ requestRender() {} }, undefined, { getExtensionStatuses: () => statuses }); }, setStatus: (key, value) => statuses.set(key, value), notify() {} },
   };
   const emit = async (extension, name, data) => {
     let result;
@@ -49,10 +56,13 @@ test('adapter owns footer, keeps Token Weather status and passes manual/overflow
     await emit(adapter, 'session_start', { reason: 'startup' });
     await emit(weather, 'session_start', { reason: 'startup' });
     const line = statusLine({ tokens: 1000, cachedTokens: 0, warnTokens: 120000, forcedTokens: 140000, noColor: true });
-    assert.equal(stripVTControlCharacters(footer.render(80)[0]), 'test' + line.padStart(76));
+    const rendered = footer.render(80).map(stripVTControlCharacters);
+    assert.equal(rendered[0], 'test' + line.padStart(76));
     assert.match(line, /^▓░{16}╏░┃ /);
     assert.ok(statuses.get('token-weather').includes('smart zone'));
     assert.equal(statuses.has('self-compact'), false);
+    assert.equal(rendered.length, 2, 'footer renders the extension status line');
+    assert.equal(rendered[1], statuses.get('token-weather'));
     await adapter.commands.get('self-compact-info').handler('', ctx);
     const thresholds = entries.at(-1).data.thresholds;
     assert.equal(thresholds.softTokens, 100000);

@@ -1,8 +1,8 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { statusLine } from "./statusline.ts";
-import { DEFAULT_SPECS, resolveThresholds } from "./upstream/apps/self-compact/extensions/self-compact/thresholds.ts";
-import { latestAssistantUsage } from "./upstream/apps/self-compact/extensions/self-compact/state.ts";
+import { DEFAULT_SPECS, HARD_CAP_FRACTION, parseSpecs, resolveThresholds, type ThresholdSpecs } from "./upstream/apps/self-compact/extensions/self-compact/thresholds.ts";
+import { latestAssistantUsage, recoverState } from "./upstream/apps/self-compact/extensions/self-compact/state.ts";
 import selfCompact from "./upstream/apps/self-compact/extensions/self-compact/self-compact.ts";
 import { hasCompactionMaterial, keepRecentTokens } from "./upstream/apps/self-compact/extensions/self-compact/summary.ts";
 
@@ -11,13 +11,34 @@ export default function scopedSelfCompact(pi: ExtensionAPI) {
   let requestRender: (() => void) | undefined;
   let line = "";
   let model = "";
+  let reported = "";
 
   function refresh(ctx: ExtensionContext) {
+    preflight(ctx);
     if (!ctx.hasUI) return;
     model = ctx.model?.id ?? "no-model";
     line = gauge(pi, ctx);
     if (ctx.mode === "tui") requestRender?.();
     else ctx.ui.setStatus("self-compact", line);
+  }
+
+  /**
+   * Thresholds that upstream rejects block every tool. Say why, and which window would fit,
+   * before the session does any work. Each distinct message is reported once.
+   */
+  function preflight(ctx: ExtensionContext) {
+    const { specs, fromDefaults } = readSpecs(pi);
+    const window = ctx.model?.contextWindow ?? ctx.getContextUsage()?.contextWindow ?? 0;
+    const result = resolveThresholds(specs, window, { fromDefaults });
+    const problem = result.ok
+      ? (result.thresholds.warnTokens + result.thresholds.bufferTokens > result.thresholds.capTokens
+        ? `self-compact: warning + buffer exceeds the ${HARD_CAP_FRACTION * 100}% cap of this ${window}-token window, so the cutoff sits on the cap (${result.thresholds.capTokens} tokens) and no buffer is left.`
+        : "")
+      : `self-compact rejected its thresholds for this ${window}-token window: ${result.error} Every tool stays blocked until the --compact-* flags fit. The cutoff is min(warning + buffer, ${HARD_CAP_FRACTION * 100}% of the window).${minimumWindow(specs)}`;
+    if (!problem || problem === reported) return;
+    reported = problem;
+    process.stderr.write(`[self-compact] ${problem}\n`);
+    if (ctx.hasUI) ctx.ui.notify(problem, result.ok ? "warning" : "error");
   }
 
   const adapted = new Proxy(pi, {
@@ -85,26 +106,36 @@ export default function scopedSelfCompact(pi: ExtensionAPI) {
   pi.on("session_start", (_event, ctx) => {
     refresh(ctx);
     if (ctx.mode !== "tui") return;
-    ctx.ui.setFooter(tui => {
+    ctx.ui.setFooter((tui, _theme, footerData) => {
       requestRender = () => tui.requestRender();
       return {
         dispose() { requestRender = undefined; },
         invalidate() {},
         render(width) {
+          const lines = [];
           const space = width - visibleWidth(line);
-          if (space <= 0) return [truncateToWidth(line, width)];
-          const left = truncateToWidth(model, space - 1);
-          return [left + " ".repeat(space - visibleWidth(left)) + line];
+          if (space <= 0) lines.push(truncateToWidth(line, width));
+          else {
+            const left = truncateToWidth(model, space - 1);
+            lines.push(left + " ".repeat(space - visibleWidth(left)) + line);
+          }
+          // Pi's own footer is replaced here, so extension statuses (for example Token
+          // Weather) must be rendered from the footer data provider to stay visible.
+          const statuses = [...(footerData?.getExtensionStatuses?.() ?? [])]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([, text]) => text.replace(/[\r\n\t]/g, " ").replace(/ +/g, " ").trim())
+            .filter(Boolean);
+          if (statuses.length > 0) lines.push(truncateToWidth(statuses.join(" "), width));
+          return lines;
         },
       };
     });
   });
 
   pi.on("tool_result", (event, ctx) => {
-    if (["edit", "write", "bash"].includes(event.toolName)) {
-      pi.appendEntry(MUTATION, { lastMutateAt: Date.now() });
-      refresh(ctx);
-    }
+    if (!isMutation(event)) return;
+    pi.appendEntry(MUTATION, { lastMutateAt: Date.now() });
+    refresh(ctx);
   });
   pi.on("session_tree", (_, ctx) => refresh(ctx));
   pi.on("model_select", (_, ctx) => refresh(ctx));
@@ -115,8 +146,20 @@ export default function scopedSelfCompact(pi: ExtensionAPI) {
 }
 
 const MUTATION = "self-compact-mutation";
+const MUTATING_TOOLS = new Set(["edit", "write", "bash"]);
+// Same rule as claude/self-compact/hook.mjs: a single hc command that only reads or sends.
+const HC_NO_CHANGE = /^\s*hc\s+(ls|read|get|wait|send)\b/;
 
-function gauge(pi: ExtensionAPI, ctx: ExtensionContext) {
+/** A result that can change the workspace: successful, mutating, and not plain hc coordination. */
+function isMutation(event: { toolName?: string; isError?: boolean; input?: Record<string, unknown> }): boolean {
+  if (!MUTATING_TOOLS.has(event.toolName ?? "") || event.isError) return false;
+  if (event.toolName !== "bash") return true;
+  const command = typeof event.input?.command === "string" ? event.input.command : "";
+  const unquoted = command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "");
+  return !(HC_NO_CHANGE.test(command) && !/[;&|<>\n]/.test(unquoted) && !/`|\$\(/.test(command));
+}
+
+function readSpecs(pi: ExtensionAPI) {
   const flag = (name: string) => {
     const value = pi.getFlag(name);
     return typeof value === "string" ? value : undefined;
@@ -124,12 +167,27 @@ function gauge(pi: ExtensionAPI, ctx: ExtensionContext) {
   const softAt = flag("compact-soft-at");
   const at = flag("compact-at");
   const buffer = flag("compact-buffer");
+  return {
+    specs: { softAt: softAt ?? DEFAULT_SPECS.softAt, at: at ?? DEFAULT_SPECS.at, buffer: buffer ?? DEFAULT_SPECS.buffer } satisfies ThresholdSpecs,
+    fromDefaults: !softAt && !at && !buffer,
+  };
+}
+
+/** Smallest window in which explicit token thresholds resolve; percent specs scale with the window. */
+function minimumWindow(specs: ThresholdSpecs): string {
+  let parsed;
+  try { parsed = parseSpecs(specs); } catch { return ""; }
+  if ([parsed.soft, parsed.warn, parsed.buffer].some(spec => spec.kind === "percent")) return "";
+  const warn = parsed.warn.value;
+  let window = Math.max(1, Math.ceil(warn / HARD_CAP_FRACTION));
+  while (Math.floor(HARD_CAP_FRACTION * window) < warn) window++;
+  return ` These flags need a window of at least ${window} tokens.`;
+}
+
+function gauge(pi: ExtensionAPI, ctx: ExtensionContext) {
+  const { specs, fromDefaults } = readSpecs(pi);
   const usage = ctx.getContextUsage();
-  const result = resolveThresholds({
-    softAt: softAt ?? DEFAULT_SPECS.softAt,
-    at: at ?? DEFAULT_SPECS.at,
-    buffer: buffer ?? DEFAULT_SPECS.buffer,
-  }, ctx.model?.contextWindow ?? usage?.contextWindow ?? 0, { fromDefaults: !softAt && !at && !buffer });
+  const result = resolveThresholds(specs, ctx.model?.contextWindow ?? usage?.contextWindow ?? 0, { fromDefaults });
   if (!result.ok) return "REJECTED";
 
   const branch = ctx.sessionManager.getBranch();
@@ -143,6 +201,7 @@ function gauge(pi: ExtensionAPI, ctx: ExtensionContext) {
     savedAt: state?.handoff?.savedAt,
     lastMutateAt: mutation?.type === "custom" ? (mutation.data as { lastMutateAt: number }).lastMutateAt : 0,
     cycle: state?.cycle,
+    locked: recoverState(branch as never[]).state.locked === true,
     noColor: !!process.env.NO_COLOR || !process.stdout.isTTY || ctx.mode !== "tui",
   });
 }

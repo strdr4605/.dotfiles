@@ -1,7 +1,7 @@
 ---
 name: pi-verifier
 description: Lean Pi self-compact verifier
-command: pi-worker --compact-soft-at 100k --compact-at 120k --compact-buffer 20k --no-mcp --no-extensions --tools read,bash,write,self_compact,view_context
+command: env PATH="$HOME/.local/bin:$PATH" pi-worker --compact-soft-at 100k --compact-at 120k --compact-buffer 20k --no-mcp --no-extensions --tools read,bash,write,self_compact,view_context
 ---
 
 Run checks for the assigned task. Change no project files. Do not start other agents.

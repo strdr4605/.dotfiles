@@ -1,7 +1,7 @@
 ---
 name: pi-worker
 description: Lean Pi self-compact worker
-command: pi-worker --compact-soft-at 100k --compact-at 120k --compact-buffer 20k --no-mcp --no-extensions --tools read,bash,edit,write,self_compact,view_context
+command: env PATH="$HOME/.local/bin:$PATH" pi-worker --compact-soft-at 100k --compact-at 120k --compact-buffer 20k --no-mcp --no-extensions --tools read,bash,edit,write,self_compact,view_context
 ---
 
 Complete the assigned task within its scope. Do not start other agents.
