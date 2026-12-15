@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PI_DIST } from './pi-dist.mjs';
@@ -7,6 +8,17 @@ import { PI_DIST } from './pi-dist.mjs';
 const { loadExtensions } = await import(join(PI_DIST, 'core/extensions/loader.js'));
 
 const root = dirname(fileURLToPath(import.meta.url));
+const templates = process.env.SC_TEMPLATE_DIR ?? join(root, '../../herdr-core/templates');
+
+for (const role of ['pi-worker', 'pi-verifier']) {
+  test(`${role} allows both self-compaction tools`, () => {
+    const template = readFileSync(join(templates, `${role}.md`), 'utf8');
+    const tools = template.match(/^command: .* --tools (\S+)/m)?.[1].split(',') ?? [];
+    for (const name of ['self_compact', 'view_context']) {
+      assert.ok(tools.includes(name), `${role} lacks ${name}`);
+    }
+  });
+}
 
 test('adapter keeps Token Weather footer/status and passes manual/overflow to native Pi', async () => {
   const loaded = await loadExtensions([join(root, 'adapter.ts'), join(root, '../../pi/agent/extensions/token-weather.ts')], root);

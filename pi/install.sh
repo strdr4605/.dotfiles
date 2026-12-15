@@ -4,6 +4,22 @@
 
 set -euo pipefail
 
+if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)'; then
+  echo "Requires Node 22 or newer to install Pi 1.8.0" >&2
+  exit 1
+fi
+
+prefix="$HOME/.local/share/pi-1.8.0"
+if [[ "$("$prefix/bin/pi" --version 2>/dev/null || true)" != 1.8.0 ]]; then
+  echo ">>>> Installing Pi 1.8.0 for self-compaction"
+  npm install -g --prefix "$prefix" @earendil-works/pi-coding-agent@1.8.0
+  [[ "$("$prefix/bin/pi" --version)" == 1.8.0 ]]
+fi
+
+if [[ "${1:-}" == --self-compact-only ]]; then
+  exit 0
+fi
+
 packages=(
   "npm:pi-web-access"
   "git:github.com/DietrichGebert/ponytail"

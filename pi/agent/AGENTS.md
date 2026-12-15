@@ -38,6 +38,15 @@ When Pi drives the browser with `surf`, keep the user oriented:
 - Set the tab title to `⏳ pi:surf` while the work runs, and `✅ pi:surf` when the work is done. Navigation resets the title, so set it again after each `surf go`.
 - Leave the tab open for the user, or close it with `surf session.close "$SURF_SESSION"`.
 
+# Self-compact workers
+
+- For a long task, start a self-compacting worker from an hc template: `pi-worker`, or `pi-verifier` (runs checks, changes no project files). To coordinate workers, use `pi-orch`: it runs full Pi without lean flags. All three use the launcher's explicit `-e` self-compaction adapter.
+- The notice marks the smart-zone edge: 100k tokens for worker and verifier, 160k tokens for orchestrator. Warning = notice + 20k tokens. Hard cutoff = warning + 20k tokens.
+- Use names in the form `sc.<role>-<goal>`. Example: `hc run --bg --name sc.worker-auth pi-worker "<task and required facts>. Report with hc send $HC_TERMINAL_ID when done or stuck."` Expand `$HC_TERMINAL_ID` in the parent's shell so the worker receives the parent's terminal ID.
+- A worker has no MCP servers or auto-loaded extensions. Put the ticket and design facts in its task. Answer its `hc send` questions with your tools, or ask me.
+- Check the final reply for `SC_BUILDER_COMPLETE` on its own line. An intermediate `agent_settled` event or hc status of `done` does not mean the task is complete.
+- Code and results: `poc/self-compact/`.
+
 # Notes
 
 - `--ultra-compact` was removed in 1.0. Do not use it.
