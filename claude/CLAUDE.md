@@ -5,6 +5,7 @@
 
 - `slack-latest [hours] [-n]`: print recent Slack messages as plain text. Default is 24 hours. `-n` skips the fetch. Read-only. Use it when I ask about Slack.
 - `pr-resume <PR>`: reopen the sessions in the PR `author-sessions` block. Run it inside Herdr or an hc terminal.
+- `pr-nudge <PR>...`: ping on Slack the reviewers that a PR still awaits. Default is a dry run. Add `--send` only when I ask you to post. See `pr-nudge --help`.
 - When you create a PR, push to an open PR, or edit a PR body, use the `pr-author-sessions` skill.
 
 # Self-compact workers
